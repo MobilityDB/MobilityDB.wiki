@@ -1,14 +1,13 @@
+1. Unzip the file (e.g. in the home directory):
 
-Unzip the file (e.g. in the home directory):
-
-tar -xjvf brussels.tar.bz2
+`tar -xjvf brussels.tar.bz2`
 
 
-Connect to the DBMS:
+2. Connect to the DBMS:
 
 `psql`
 
-Create a proper database or skip to create a schema.
+3. Create a proper database or skip to step 4.
 
 `create database mydb;`
 
@@ -18,11 +17,11 @@ Create a proper database or skip to create a schema.
 
 `create extension pgrouting;`
 
-Create a schema:
+4. Create a schema:
 
 `create schema brussels;`
 
-Import data:
+5. Import data:
 
 `\i ~/brussels_configuration.sql`
 
@@ -31,3 +30,10 @@ Import data:
 `\i ~/brussels_ways_vertices_pgr.sql`
 
 `\i ~/brussels_ways.sql`
+
+The tables are brussels.configuration, brussels.pointsofinterest, brussels.ways_vertices_pgr and brussels.ways
+
+
+_Thiago_
+
+***
