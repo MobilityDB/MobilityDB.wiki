@@ -1,3 +1,7 @@
+**Compatibility:** OpenStreetMap, PostgreSQL/PostGIS, pgRouting
+
+**Steps:**
+
 1. Unzip the file (e.g. in the home directory):
 
 `tar -xjvf brussels.tar.bz2`
@@ -36,4 +40,5 @@ The tables are brussels.configuration, brussels.pointsofinterest, brussels.ways_
 
 _Thiago_
 
+March 12th, 2019
 ***
