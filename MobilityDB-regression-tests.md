@@ -23,4 +23,4 @@ The testing script creates a directory `tmptest` under the build directory, whic
 
 # Changing tests
 
-When we add or change a test query file, we need to run the new test with `ctest` (which should fail) and look at the output file in `tmptest/out` under the build directory. If the output looks satisfactory, we copy the output file to replace the expected results file. Then we run the test again to see if it succeeds as expected.
+When we add or change a test query file, we need to run the new or changed test with `ctest` (which should fail) and look at the output file in `tmptest/out` under the build directory. If the output looks satisfactory, we copy the output file to replace the expected results file. Then we run the test again to see if it now succeeds as expected.
