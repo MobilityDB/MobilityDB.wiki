@@ -35,10 +35,12 @@
 
 `\i ~/brussels_ways.sql`
 
-The tables are brussels.configuration, brussels.pointsofinterest, brussels.ways_vertices_pgr and brussels.ways
+The tables are brussels.configuration, brussels.pointsofinterest, brussels.ways_vertices_pgr and brussels.ways.
+
+_Warning: some MobilityDB functions are working only when tables are in the schema public (e.g. geometry_in_network, in_space). Move the tables to that schema and thereafter thus drop the schema brussels._
 
 
 _Thiago_
 
-March 12th, 2019
+March 12, 14th, 2019
 ***
