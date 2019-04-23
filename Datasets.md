@@ -8,7 +8,7 @@ Import OSM data from Berlin in pgRouting format into PostgreSQL/PostGIS
 `wget -N --progress=dot:mega
 "https://download.geofabrik.de/europe/germany/berlin-latest.osm.bz2" `
 
-`bunzip2 berlinosm/berlin-latest.osm.bz2`
+`bunzip2 berlin-latest.osm.bz2`
 
 `osm2pgrouting -f berlin-latest.osm -d database -U user -W password`
 
