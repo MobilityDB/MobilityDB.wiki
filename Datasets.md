@@ -1,4 +1,41 @@
 ***
+## Berlin
+
+April 23rd, 2019
+
+Import OSM data from Berlin in pgRouting format into PostgreSQL/PostGIS
+
+`wget -N --progress=dot:mega
+"https://download.geofabrik.de/europe/germany/berlin-latest.osm.bz2" `
+
+`bunzip2 berlinosm/berlin-latest.osm.bz2`
+
+`osm2pgrouting -f berlin-latest.osm -d database -U user -W password`
+
+Export shapefiles from PostgreSQL/PostGIS
+
+`...`
+
+Import shapefiles to Secondo
+
+`...`
+
+Match vehicles and routes
+
+`...`
+
+Output network moving points
+
+`...`
+
+
+
+_Thiago_
+
+***
+
+
+***
 ## Brussels
 
 March 12, 14th, 2019
