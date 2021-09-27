@@ -126,7 +126,7 @@ distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
 ```
 The function fills the structure similarly as above, excepted that now 
 - the result is linear as soon as at least one of the temporal points is linear
-- we need to provide the function for adding the turning points, `tpointseq_min_dist_at_timestamp` in this case.
+- we need to provide the function for adding the turning points, `tpointseq_min_dist_at_timestamp` in this case. Notice that turning points are added only if the resulting temporal float is linear.
 
 Finally, the function calls the built-in function `sync_tfunc_temporal_temporal` which in a single pass (which is important for achive good perfomance) the synchronization and the computation of the lifted function, adding the turning points when necessary.
 
