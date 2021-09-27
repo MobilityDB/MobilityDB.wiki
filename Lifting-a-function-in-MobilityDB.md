@@ -6,71 +6,51 @@ MobilityDB provides a generic infrastructure for lifting functions and operators
 
 The lifting of functions and operators must take into account the following characteristic of the function to be lifted
 1. The number of arguments of the function, as follows,
-   - binary functions and operators, such as the arithmetic functions or binary spatial relationships functions (e.g., `tintersects`).
+   - binary functions and operators, such as arithmetic functions or binary spatial relationships functions (e.g., `tintersects`).
    - ternary functions, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
-   - quaternary functions which apply binary operators (e.g., `+` or `<`) to temporal number types that can be of different base type (that is, integer and float), and thus the third and fourth arguments are the  Oids of the first two arguments.
+   - quaternary functions which apply binary operators (e.g., `+` or `<`) to temporal number types that can be of different base type (that is, integer and float), and thus the third and fourth arguments are the Oids (i.e., PostgreSQL object identifiers) of the first two arguments.
 2. The type of the arguments
    - a temporal type and a base type. In this case the non-lifted function is applied to each instant of the temporal type.
    - two temporal types. In this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
 3. Whether the function has instantaneous discontinuities at the crossings. Examples of such functions are temporal comparisons for temporal floats or temporal spatial relationships since the value of the result may change immediately before, at, or immediately after a crossing.
-4. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. For example, `tfloat + tfloat` only needs to synchronize the arguments while `tfloat * tfloat` requires in addition to add the turning point, which is the timestamp between the two consecutive synchronized instants in which the linear functions defined by the two segments are equal. Similarly, none of the arithmetic operators <op> (+, -, *, /) require to add a turning point to tfloat <op> base but for distance tpoint <-> base we need to add a turning point at the shortest distance between the temporal point and the point.
+4. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. For example, `tfloat + tfloat` only needs to synchronize the arguments while `tfloat * tfloat` requires in addition to add the turning point, which is the timestamp between the two consecutive synchronized instants in which the linear functions defined by the two segments are equal. Similarly, none of the arithmetic operators (`+`, `-`, `*`, `/`) require to add a turning point when computing `tfloat <op> base` but for when computing the temporal distance `tpoint <-> point` we need to add a turning point at the shortest distance between the temporal point and the point.
 
-Examples
- - `tfloatseq * base => tfunc_tsequence_base`
-   applies the `*` operator to each instant and results in a `tfloatseq`.
- - `tfloatseq < base => tfunc_tsequence_base_discont`
-   applies the `<` operator to each instant, if the sequence is equal
-   to the base value in the middle of two consecutive instants add an
-   instantaneous sequence at the crossing. The result is a `tfloatseqset`.
- - `tfloatseq + tfloatseq => sync_tfunc_tsequence_tsequence`
-   synchronizes the sequences and applies the `+` operator to each instant.
- - `tfloatseq tfloatseq => sync_tfunc_tsequence_tsequence`
-   synchronizes the sequences possibly adding the turning points between
-   two consecutive instants and applies the `*` operator to each instant.
-   The result is a `tfloatseq`.
- - `tfloatseq < tfloatseq => sync_tfunc_tsequence_tsequence1`
-   synchronizes the sequences, applies the `<` operator to each instant,
-   and if there is a crossing in the middle of two consecutive pairs of
-   instants add an instant sequence at the crossing. The result is a
-   `tfloatseqset`.
+We will sketch the steps to lift a function using as example the temporal distance operator. In this case, PostGIS already provides the function to be lifted with signature `ST_Distance(point, point): float`, where the `point` arguments are of type `geometry` or `geography` restricted to a point. In other circumstances, for example if we want to add a `bearing` function computing the bearing between two points, we would also need to write the two functions with signature `bearing(point, point): float` for both geometric and geographic points.
 
-A struct named `LiftedFunctionInfo` is used to describe the above
-characteristics of the function to be lifted. Such struct is filled by
-the calling function and is passed through the dispatch functions.
-To avoid code redundancy when coping with functions with 2, 3, and 4
-arguments, variadic function pointers are used. The idea is sketched next.
+After having the function to be lifted, we need to consider the two cases as follows
+1. one of the arguments is temporal and another is a base type, i.e., functions `distance(tpoint, point)` and `distance(point, tpoint)`, and
+2. both arguments are temporal, i.e., a function `distance(tpoint, tpoint)`.
+Therefore, we need to provide the functions required to add the turning points in each case. Consider the first case above, when one of the arguments is temporal and another is a base type. The following figure explains the idea of adding a turning point.
+
+![Adding a turning point for distance(tpoint, point)](https://docs.mobilitydb.com/pub/lifting1.png)
+
+When computing the temporal distance, we need to add the turning point at time `t` at which the distance between point `p` and the segment defined by the points `p1` and `p2` is minimal. Thus, the result would be composed of three instants: `[ST_Distance(p1, p)@t1, ST_Distance(p, q)@t, ST_Distance(p2, p)@t2]`.
+
+Now consider the second case above when both arguments are temporal points. The first thing to do is to synchronize the two temporal points as illustrated by the following figure
+
+![Syncrhonizing two temporal point](https://docs.mobilitydb.com/pub/synchronization.png)
+
+Synchronization is done internally by MobilityDB by (1) restricting the two arguments to their command time span, i.e., keeping only the parts between the leftmost and rightmost continuous lines, and (2) adding to both arguments the intermediate points represented by the dashed lines. Consider now the following figure that explains how to add the turning points to a pair of synchronized segments.
+
+![Adding a turning point for distance(tpoint, tpoint)](https://docs.mobilitydb.com/pub/lifting2.png)
+
+Here we have two objects o1 and o2. The first object moves from `p1@t1` to `p2@t2` while the second object moves from `p3@t1` to `p1@t2`. The turning point is the defined by the location of the two objects at the time `t` in which the distance between the two objects is minimal. Therefore the result of the temporal function for this segment would be composed of three instants: `[ST_Distance(p1, p3)@t1, ST_Distance(p, q)@t, ST_Distance(p1, p2)@t2]`.
+
+A struct named `LiftedFunctionInfo` is used to describe the above characteristics of the function to be lifted. 
 ```
-typedef Datum (*varfunc)    (Datum, ...);
-
-TInstant *
-tfunc_tinstant(const TInstant *inst, Datum param, LiftedFunctionInfo lfinfo)
+typedef struct
 {
-  Datum resvalue;
-  if (lfinfo.numparam == 1)
-    resvalue = (*lfinfo.func)(temporalinst_value(inst));
-  else if (lfinfo.numparam == 2)
-    resvalue = (*lfinfo.func)(temporalinst_value(inst), param);
-  else
-    elog(ERROR, "Number of function parameters not supported: %u",
-      lfinfo.numparam);
-  TInstant *result = tinstant_make(resvalue, inst->t, lfinfo.restypid);
-  DATUM_FREE(resvalue, lfinfo.restypid);
-  return result;
-}
-
-// Definitions for TInstantSet, TSequence, and TSequenceSet
-[...]
-
-// Dispatch function
-Temporal *
-tfunc_temporal(const Temporal *temp, Datum param,
- LiftedFunctionInfo lfinfo)
-{
-  // Dispatch depending on the temporal type
-  [...]
-}
+  Datum (*func)(Datum, ...); /**< Variadic function that is lifted */
+  int numparam;              /**< Number of parameters of the function */
+  Oid restypid;              /**< Base type of the result of the function */
+  bool reslinear;            /**< True if the result has linear interpolation */
+  bool invert;               /**< True if the arguments of the function must be inverted */
+  bool discont;              /**< True if the function has instantaneaous discontinuities */
+  bool (*tpfunc)(const TInstant *, const TInstant *, bool, const TInstant *,
+     const TInstant *, bool, TimestampTz *);    /**< Turning point function */
+} LiftedFunctionInfo;
 ```
- An example of use of the lifting functions is given next.
+An example of use of the lifting functions is given next.
 ```
 // Transform the geometry to a geography
 PGDLLEXPORT Datum
@@ -92,21 +72,4 @@ tgeompoint_to_tgeogpoint(PG_FUNCTION_ARGS)
 /**
  Structure to represent the information about lifted functions
  *
- The mandatory parameters are `func`, `numparam`, and `restypid`. These
- parameters are used by function `tfunc_temporal`, which applies the lifted
- function to every instant of the temporal value. The remaining parameters
- are used by functions `tfunc_temporal_base` and `sync_tfunc_temporal_temporal`
- that apply the lifted function to two base values.
- */
-typedef struct
-{
-  Datum (*func)(Datum, ...); /**< Variadic function that is lifted */
-  int numparam;              /**< Number of parameters of the function */
-  Oid restypid;              /**< Base type of the result of the function */
-  bool reslinear;            /**< True if the result has linear interpolation */
-  bool invert;               /**< True if the arguments of the function must be inverted */
-  bool discont;              /**< True if the function has instantaneaous discontinuities */
-  bool (*tpfunc)(const TInstant *, const TInstant *, bool, const TInstant *,
-     const TInstant *, bool, TimestampTz *);    /**< Turning point function */
-} LiftedFunctionInfo;
-```
+ 
