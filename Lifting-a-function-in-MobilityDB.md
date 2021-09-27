@@ -22,17 +22,17 @@ After having the function to be lifted, we need to consider the two cases as fol
 2. both arguments are temporal, i.e., a function `distance(tpoint, tpoint)`.
 Therefore, we need to provide the functions required to add the turning points in each case. Consider the first case above, when one of the arguments is temporal and another is a base type. The following figure explains the idea of adding a turning point.
 
-![Adding a turning point for distance(tpoint, point)](https://docs.mobilitydb.com/pub/lifting1.png)
+xx
 
 When computing the temporal distance, we need to add the turning point at time `t` at which the distance between point `p` and the segment defined by the points `p1` and `p2` is minimal. Thus, the result would be composed of three instants: `[ST_Distance(p1, p)@t1, ST_Distance(p, q)@t, ST_Distance(p2, p)@t2]`.
 
 Now consider the second case above when both arguments are temporal points. The first thing to do is to synchronize the two temporal points as illustrated by the following figure
 
-![Syncrhonizing two temporal point](https://docs.mobilitydb.com/pub/synchronization.png)
+yyy
 
 Synchronization is done internally by MobilityDB by (1) restricting the two arguments to their command time span, i.e., keeping only the parts between the leftmost and rightmost continuous lines, and (2) adding to both arguments the intermediate points represented by the dashed lines. Consider now the following figure that explains how to add the turning points to a pair of synchronized segments.
 
-![Adding a turning point for distance(tpoint, tpoint)](https://docs.mobilitydb.com/pub/lifting2.png)
+zzz
 
 Here we have two objects o1 and o2. The first object moves from `p1@t1` to `p2@t2` while the second object moves from `p3@t1` to `p1@t2`. The turning point is the defined by the location of the two objects at the time `t` in which the distance between the two objects is minimal. Therefore the result of the temporal function for this segment would be composed of three instants: `[ST_Distance(p1, p3)@t1, ST_Distance(p, q)@t, ST_Distance(p1, p2)@t2]`.
 
