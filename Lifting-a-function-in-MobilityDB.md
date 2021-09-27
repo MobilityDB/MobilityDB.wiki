@@ -6,7 +6,7 @@ MobilityDB provides a generic infrastructure for lifting functions and operators
 
 The lifting of functions and operators must take into account the following characteristic of the function to be lifted
 1. The number of arguments of the function, as follows,
-   - binary functions, such as spatial relationships functions (e.g., `tintersects`).
+   - binary functions and operators, such as the arithmetic functions or binary spatial relationships functions (e.g., `tintersects`).
    - ternary functions, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
    - quaternary functions which apply binary operators (e.g., `+` or `<`) to temporal number types that can be of different base type (that is, integer and float), and thus the third and fourth arguments are the  Oids of the first two arguments.
 2. The type of the arguments
