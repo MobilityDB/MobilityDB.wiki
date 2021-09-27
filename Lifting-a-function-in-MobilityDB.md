@@ -65,9 +65,8 @@ Let us consider first the case of computing the temporal distance between a temp
 Temporal *
 distance_tpoint_geo_internal(const Temporal *temp, Datum geo)
 {
-  datum_func2 func = get_distance_fn(temp->flags);
   LiftedFunctionInfo lfinfo;
-  lfinfo.func = (varfunc) func;
+  lfinfo.func = (varfunc) get_distance_fn(temp->flags);
   lfinfo.numparam = 2;
   lfinfo.restypid = FLOAT8OID;
   lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp->flags);
@@ -79,7 +78,7 @@ distance_tpoint_geo_internal(const Temporal *temp, Datum geo)
   return result;
 }
 ```
-Here the first step is to the define which distance function we would use depending of the arguments. This is done by the following function
+After declaring the lifting structure `lfinfo`, we set `lfinfo.func` with the distance function to be used. This is done by a call to the following function, which selects the function depending on whether the temporal points have planar or geodetic coordinates, and whether they have 2D or 3D coordinates.
 ```
 /**
  * Select the appropriate distance function
@@ -96,15 +95,15 @@ get_distance_fn(int16 flags)
   return result;
 }
 ```
-Then we create the structure to pass to the lifting infrastructure and fill it as follows. 
+We continue filling the lifting structure as follows. 
 - `lfinfo.numparam = 2;` There are two parameters as the distance function is binary
-- `lfinfo.restypid = FLOAT8OID;` The result type at each instant is a long float 
+- `lfinfo.restypid = FLOAT8OID;` The result type at each instant is a long float whose Oid in PostgreSQL is denoted as stated.
 - `lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp->flags);` The result is linear if the temporal point passed as argument is linear
-- `lfinfo.invert = INVERT_NO;` The distance function is symmetric
+- `lfinfo.invert = INVERT_NO;` The distance function is symmetric and thus no inversion of parameters is needed. In functions that are not symmetric, for example subtraction for temporal numbers, an additional parameter would be passed to the internal C function stating whether the SQL function was called with parameters `(tnumber, number)` or `(number, tnumber)` and thus the built-in lifting infrastructure will call `func(value, number)` or `func(number, value)` for each instant `value@t` of the temporal number.
 - `lfinfo.discont = CONTINUOUS;` The distance function is continuous
-- `lfinfo.tpfunc_base = &tpoint_geo_min_dist_at_timestamp;` : The function for adding the turning points
-- `lfinfo.tpfunc = NULL;` : No function given in this case, it should be filled for the second case below.
-- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` Call the built-in lifting infrastructure. Notice that the third parameter is `NULL` in this case, but would be for example the distance parameter given by the user for the `tdwithin` function.
+- `lfinfo.tpfunc_base = &tpoint_geo_min_dist_at_timestamp;` The function for adding the turning points
+- `lfinfo.tpfunc = NULL;` No function given in this case, it should be filled for the second case below.
+- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` Call the built-in lifting infrastructure. Notice that the third parameter is `NULL` in this case, but would be required for ternary functions. For example, it would be the distance parameter given by the user for the `tdwithin` function.
 
 Similarly, when computing the temporal distance between two temporal points, eventually we arrive at the following C function
 ```
@@ -124,9 +123,9 @@ distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
   return result;
 }
 ```
-The function fills the structure similarly as above, excepted that now 
-- the result is linear as soon as at least one of the temporal points is linear
+The function fills the lifting structure similarly as above, excepted that now 
+- the result is linear as soon as at least one of the temporal points given as arguments is linear
 - we need to provide the function for adding the turning points, `tpointseq_min_dist_at_timestamp` in this case. Notice that turning points are added only if the resulting temporal float is linear.
 
-Finally, the function calls the built-in function `sync_tfunc_temporal_temporal` which in a single pass (which is important for achive good perfomance) the synchronization and the computation of the lifted function, adding the turning points when necessary.
+Finally, the function calls the built-in function `sync_tfunc_temporal_temporal` which computes in a single pass (this is crucial for achieving good perfomance) the synchronization and the computation of the lifted function, adding the turning points when necessary.
 
