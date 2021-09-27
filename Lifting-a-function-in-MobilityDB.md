@@ -95,14 +95,14 @@ get_distance_fn(int16 flags)
 }
 ```
 Then we create the structure to pass to the lifting infrastructure and fill it as follows. 
-- `lfinfo.numparam = 2;` : There are two parameters as the distance function is binary
-- `lfinfo.restypid = FLOAT8OID;` : The result type at each instant is a long float 
-- `lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp->flags);` : The result is linear if the temporal point passed as argument is linear
-- `lfinfo.invert = INVERT_NO;` : The distance function is symmetric
-- `lfinfo.discont = CONTINUOUS;` : The distance function is continuous
+- `lfinfo.numparam = 2;` There are two parameters as the distance function is binary
+- `lfinfo.restypid = FLOAT8OID;` The result type at each instant is a long float 
+- `lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp->flags);` The result is linear if the temporal point passed as argument is linear
+- `lfinfo.invert = INVERT_NO;` The distance function is symmetric
+- `lfinfo.discont = CONTINUOUS;` The distance function is continuous
 - `lfinfo.tpfunc_base = &tpoint_geo_min_dist_at_timestamp;` : The function for adding the turning points
 - `lfinfo.tpfunc = NULL;` : No function given in this case, it should be filled for the second case below.
-- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` : Call the built-in lifting infrastructure
+- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` Call the built-in lifting infrastructure. Notice that the third parameter is `NULL` in this case, but would be for example the distance parameter given the user in the `tdwithin` function.
 
 Similarly, when computing the temporal distance between two temporal points, eventually we arrive at the following C function
 ```
