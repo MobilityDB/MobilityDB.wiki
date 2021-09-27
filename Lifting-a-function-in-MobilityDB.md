@@ -9,31 +9,33 @@ The lifting of functions and operators must take into account the following char
    - binary functions and operators, such as arithmetic functions or binary spatial relationships functions (e.g., `tintersects`).
    - ternary functions, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
    - quaternary functions which apply binary operators (e.g., `+` or `<`) to temporal number types that can be of different base type (that is, integer and float), and thus the third and fourth arguments are the Oids (i.e., PostgreSQL object identifiers) of the first two arguments.
-2. The result type of the function at every instant. For example it would be either integer or float for arithmetic operators but would be a boolean for compariosons.
+2. The result type of the function at every instant. For example, it would be either integer or float for arithmetic operators but would be boolean for comparisons.
 3. Whether the result is linear or stepwise. Obviously, this is required only for base types that are continuous, such as floats or points. For example, the result of arithmetic operators over temporal floats will be linear if at least one argument is linear. 
-4. Whether the base function is symmetric. For example, considering arithmetic operators, addition and multiplication are symmetric, while subraction and division are not.
+4. Whether the base function is symmetric. For example, considering arithmetic operators, addition and multiplication are symmetric, while subtraction and division are not.
 5. Whether the function has instantaneous discontinuities at the crossings. Examples of such functions are temporal comparisons for temporal floats or temporal spatial relationships since the value of the result may change immediately before, at, or immediately after a crossing.
-6. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. We need to consider two cases
-   - a temporal type and a base type. In this case the non-lifted function is applied to each instant of the temporal type.
-   - two temporal types. In this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
-Turning points may be added in each of the above cases. For the first case above, none of the arithmetic operators (`+`, `-`, `*`, `/`) require to add a turning point when computing `tfloat <op> base` but for when computing the temporal distance `tpoint <-> point` we need to add a turning point at the shortest distance between the temporal point and the point. For the second case above, `tfloat + tfloat` only needs to synchronize the arguments while `tfloat * tfloat` requires in addition to add the turning point, which is the timestamp between the two consecutive synchronized instants in which the linear functions defined by the two segments are equal. 
+6. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. We need to consider two cases depending on the type of the arguments as follows
+   - a temporal type and a base type: in this case the non-lifted function is applied to each instant of the temporal type.
+   - two temporal types: in this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
+
+   Turning points may be added in each of the above cases. For the first case above, none of the arithmetic operators (`+`, `-`, `*`, `/`) require to add a turning point when computing `tfloat <op> base` but for when computing the temporal distance `tpoint <-> point` we need to add a turning point at the shortest distance between the temporal point and the point. For the second case above, `tfloat + tfloat` only needs to synchronize the arguments while `tfloat * tfloat` requires in addition to add the turning point, which is the timestamp between the two consecutive synchronized instants in which the linear functions defined by the two segments are equal. 
 
 We will sketch the steps to lift a function using as example the temporal distance operator. In this case, PostGIS already provides the function to be lifted with signature `ST_Distance(point, point): float`, where the `point` arguments are of type `geometry` or `geography` restricted to a point. In other circumstances, for example if we want to add a `bearing` function computing the bearing between two points, we would also need to write the two functions with signature `bearing(point, point): float` for both geometric and geographic points.
 
 After having the function to be lifted, we need to provide the functions required to add the turning points in the two cases as follows
 1. one of the arguments is temporal and another is a base type, i.e., functions `distance(tpoint, point)` and `distance(point, tpoint)`, and
 2. both arguments are temporal, i.e., a function `distance(tpoint, tpoint)`.
+
 Consider the first case above, when one of the arguments is temporal and another is a base type. The following figure explains the idea of adding a turning point.
 
 ![Adding a turning point for distance(tpoint, point)](https://docs.mobilitydb.com/pub/lifting_base.png)
 
-When computing the temporal distance, we need to add the turning point at time `t` at which the distance between point `p` and the segment defined by the points `p1` and `p2` is minimal. Thus, the result would be composed of three instants: `[ST_Distance(p1, p)@t1, ST_Distance(p, q)@t, ST_Distance(p2, p)@t2]`. The MobilityDB function that computes this turning point is called `tpoint_geo_min_dist_at_timestamp`.
+When computing the temporal distance, we need to add the turning point at time `t` at which the distance between point `p` and the segment defined by the points `p1` and `p2` is minimal. Thus, the result of the temporal distance would be composed of three instants: `[ST_Distance(p1, p)@t1, ST_Distance(p, q)@t, ST_Distance(p2, p)@t2]`. The MobilityDB function that computes this turning point is called `tpoint_geo_min_dist_at_timestamp`.
 
 Now consider the second case above when both arguments are temporal points. The first thing to do is to synchronize the two temporal points as illustrated by the following figure
 
 ![Synchronizing two temporal point](https://docs.mobilitydb.com/pub/synchronize.png)
 
-Synchronization is done internally by MobilityDB by (1) restricting the two arguments to their command time span, i.e., keeping only the parts between the leftmost and rightmost continuous lines, and (2) adding to both arguments the intermediate points represented by the dashed lines. Consider now the following figure that explains how to add the turning points to a pair of synchronized segments.
+Synchronization is done internally by MobilityDB by (1) restricting the two arguments to their common time span, i.e., keeping only the parts between the leftmost and rightmost continuous vertical lines, and (2) adding to both arguments the intermediate points represented by the dashed vertical lines. Consider now the following figure that explains how to add the turning points to a pair of synchronized segments.
 
 ![Adding a turning point for distance(tpoint, tpoint)](https://docs.mobilitydb.com/pub/lifting_temp.png)
 
@@ -92,11 +94,17 @@ get_distance_fn(int16 flags)
   return result;
 }
 ```
-Then we create the structure to pass to the lifting infrastructure and fill it with the right parameters.
+Then we create the structure to pass to the lifting infrastructure and fill it as follows. 
+- `lfinfo.numparam = 2;` : There are two parameters as the distance function is binary
+- `lfinfo.restypid = FLOAT8OID;` : The result type at each instant is a long float 
+- `lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp->flags);` : The result is linear if the temporal point passed as argument is linear
+- `lfinfo.invert = INVERT_NO;` : The distance function is symmetric
+- `lfinfo.discont = CONTINUOUS;` : The distance function is continuous
+- `lfinfo.tpfunc_base = &tpoint_geo_min_dist_at_timestamp;` : The function for adding the turning points
+- `lfinfo.tpfunc = NULL;` : No function given in this case, it should be filled for the second case below.
+- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` : Call the built-in lifting infrastructure
 
-
-Similarly, when computing the temporal distance between two temporal points 
-
+Similarly, when computing the temporal distance between two temporal points, eventually we arrive at the following C function
 ```
 Temporal *
 distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
@@ -105,8 +113,7 @@ distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
   LiftedFunctionInfo lfinfo;
   lfinfo.numparam = 2;
   lfinfo.restypid = FLOAT8OID;
-  lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp1->flags) ||
-    MOBDB_FLAGS_GET_LINEAR(temp2->flags);
+  lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp1->flags) ||  MOBDB_FLAGS_GET_LINEAR(temp2->flags);
   lfinfo.invert = INVERT_NO;
   lfinfo.discont = CONTINUOUS;
   lfinfo.tpfunc_base = NULL;
@@ -115,3 +122,6 @@ distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
   return result;
 }
 ```
+The function fills the structure similarly as above, excepted that now 
+- the result is linear as soon as at least one of the temporal points is linear
+- we need to provide the function for adding the turning points, `tpointseq_min_dist_at_timestamp` in this case.
