@@ -102,7 +102,7 @@ Then we create the structure to pass to the lifting infrastructure and fill it a
 - `lfinfo.discont = CONTINUOUS;` The distance function is continuous
 - `lfinfo.tpfunc_base = &tpoint_geo_min_dist_at_timestamp;` : The function for adding the turning points
 - `lfinfo.tpfunc = NULL;` : No function given in this case, it should be filled for the second case below.
-- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` Call the built-in lifting infrastructure. Notice that the third parameter is `NULL` in this case, but would be for example the distance parameter given the user in the `tdwithin` function.
+- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` Call the built-in lifting infrastructure. Notice that the third parameter is `NULL` in this case, but would be for example the distance parameter given by the user for the `tdwithin` function.
 
 Similarly, when computing the temporal distance between two temporal points, eventually we arrive at the following C function
 ```
