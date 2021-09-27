@@ -5,16 +5,15 @@ Lifting is a powerful mechanism allowing to "temporally extend" a traditional "s
 MobilityDB provides a generic infrastructure for lifting functions and operators on temporal types. These functions are used for lifting arithmetic operators (`+`, `-`, `*`, `/`), Boolean operators (`and`, `or`, `not`), comparisons (`<`, `<=`, `>`, `>=`), distance (`<->`), spatial relationships (`tcontains`), etc.
 
 The lifting of functions and operators must take into account the following characteristic of the function to be lifted
-1. The number of arguments of the function
-- binary functions, such as spatial relationships functions (e.g., `tintersects`).
-- ternary functions, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
-- quaternary functions which apply binary operators (e.g., `+` or `<`) to temporal number types that can be of different base type (that is, integer and float), and thus the third and fourth arguments are the  Oids of the first two arguments.
+1. The number of arguments of the function, as follows,
+   - binary functions, such as spatial relationships functions (e.g., `tintersects`).
+   - ternary functions, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
+   - quaternary functions which apply binary operators (e.g., `+` or `<`) to temporal number types that can be of different base type (that is, integer and float), and thus the third and fourth arguments are the  Oids of the first two arguments.
 2. The type of the arguments
- - a temporal type and a base type. In this case the non-lifted function is applied to each instant of the temporal type.
- - two temporal types. In this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
+   - a temporal type and a base type. In this case the non-lifted function is applied to each instant of the temporal type.
+   - two temporal types. In this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
 3. Whether the function has instantaneous discontinuities at the crossings. Examples of such functions are temporal comparisons for temporal floats or temporal spatial relationships since the value of the result may change immediately before, at, or immediately after a crossing.
-4. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. For example, `tfloat + tfloat` only needs to synchronize the arguments while `tfloat * tfloat` requires in addition to add the turning point, which is the timestamp between the two consecutive synchronized instants in which the linear functions defined by the two segments are equal. Similarly, none of the arithmetic operators <op> (+, -, *, /) require to add a turning point to tfloat <op> base
-  but for distance tpoint <-> base we need to add a turning point at the shortest distance between the temporal point and the point.
+4. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. For example, `tfloat + tfloat` only needs to synchronize the arguments while `tfloat * tfloat` requires in addition to add the turning point, which is the timestamp between the two consecutive synchronized instants in which the linear functions defined by the two segments are equal. Similarly, none of the arithmetic operators <op> (+, -, *, /) require to add a turning point to tfloat <op> base but for distance tpoint <-> base we need to add a turning point at the shortest distance between the temporal point and the point.
 
 Examples
  - `tfloatseq * base => tfunc_tsequence_base`
