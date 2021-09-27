@@ -31,7 +31,7 @@ Consider the first case above, when one of the arguments is temporal and another
 
 When computing the temporal distance, we need to add the turning point at time `t` at which the distance between point `p` and the segment defined by the points `p1` and `p2` is minimal. Thus, the result of the temporal distance would be composed of three instants: `[ST_Distance(p1, p)@t1, ST_Distance(p, q)@t, ST_Distance(p2, p)@t2]`. The MobilityDB function that computes this turning point is called `tpoint_geo_min_dist_at_timestamp`.
 
-Now consider the second case above when both arguments are temporal points. The first thing to do is to synchronize the two temporal points as illustrated by the following figure
+Now, consider the second case above when both arguments are temporal points. The first thing to do is to synchronize the two temporal points as illustrated by the following figure
 
 ![Synchronizing two temporal point](https://docs.mobilitydb.com/pub/synchronize.png)
 
@@ -57,7 +57,9 @@ typedef struct
                              /**< Turning point function for two temporal types */
 } LiftedFunctionInfo;
 ```
-In the functions that implement the temporal distance, we need to fill this structure with the right values and pass them to the built-in lifting infrastructure in MobilityDB. Let us consider first the case of computing the temporal distance between a temporal point and a point (or vice versa). The corresponding SQL function call the external C function which in turn call the following function
+In the functions that implement the temporal distance, we need to fill this structure with the right values and pass them to the built-in lifting infrastructure in MobilityDB. 
+
+Let us consider first the case of computing the temporal distance between a temporal point and a point (or vice versa). The SQL function calls the corresponding external C function, which in turn calls the following function
 
 ```
 Temporal *
@@ -125,3 +127,6 @@ distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
 The function fills the structure similarly as above, excepted that now 
 - the result is linear as soon as at least one of the temporal points is linear
 - we need to provide the function for adding the turning points, `tpointseq_min_dist_at_timestamp` in this case.
+
+Finally, the function calls the built-in function `sync_tfunc_temporal_temporal` which in a single pass (which is important for achive good perfomance) the synchronization and the computation of the lifted function, adding the turning points when necessary.
+
