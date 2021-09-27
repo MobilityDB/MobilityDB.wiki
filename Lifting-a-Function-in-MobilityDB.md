@@ -78,7 +78,7 @@ distance_tpoint_geo_internal(const Temporal *temp, Datum geo)
   return result;
 }
 ```
-After declaring the lifting structure `lfinfo`, we set `lfinfo.func` with the distance function to be used. This is done by a call to the following function, which selects the function depending on whether the temporal points have planar or geodetic coordinates, and whether they have 2D or 3D coordinates.
+After declaring the lifting structure `lfinfo`, we set `lfinfo.func` with the distance function to be used. This is done by a call to the function `get_distance_fn` shown below, which selects the function depending on whether the temporal points have planar or geodetic coordinates, and whether they have 2D or 3D coordinates.
 ```
 /**
  * Select the appropriate distance function
