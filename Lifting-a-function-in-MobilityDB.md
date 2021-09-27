@@ -51,10 +51,10 @@ typedef struct
   bool reslinear;            /**< True if the result has linear interpolation */
   bool invert;               /**< True if the arguments of the function must be inverted */
   bool discont;              /**< True if the function has instantaneaous discontinuities */
-  bool (*tpfunc_base)(const TInstant *, const TInstant *, Datum,
-     TimestampTz *);         /**< Turning point function for temporal and base types*/
-  bool (*tpfunc)(const TInstant *, const TInstant *, const TInstant *,
-     const TInstant *, TimestampTz *);    /**< Turning point function for two temporal types */
+  bool (*tpfunc_base)(const TInstant *, const TInstant *, Datum, TimestampTz *);
+                             /**< Turning point function for temporal and base types*/
+  bool (*tpfunc)(const TInstant *, const TInstant *, const TInstant *, const TInstant *, TimestampTz *);
+                             /**< Turning point function for two temporal types */
 } LiftedFunctionInfo;
 ```
 In the functions that implement the temporal distance, we need to fill this structure with the right values and pass them to the built-in lifting infrastructure in MobilityDB. Let us consider first the case of computing the temporal distance between a temporal point and a point (or vice versa). The corresponding SQL function call the external C function which in turn call the following function
