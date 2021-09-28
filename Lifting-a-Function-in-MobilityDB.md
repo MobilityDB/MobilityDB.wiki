@@ -75,7 +75,7 @@ CREATE FUNCTION distance(tgeompoint, tgeompoint)
   LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 ```
 
-The external C functions are defined as follows. 
+These SQL functions call the external C functions defined as follows. 
 ```
 PG_FUNCTION_INFO_V1(distance_geo_tpoint);
 /**
@@ -86,12 +86,12 @@ PGDLLEXPORT Datum
 distance_geo_tpoint(PG_FUNCTION_ARGS)
 {
   GSERIALIZED *gs = PG_GETARG_GSERIALIZED_P(0);
-  if (gserialized_is_empty(gs))
-    PG_RETURN_NULL();
-  Temporal *temp = PG_GETARG_TEMPORAL(1);
   ensure_point_type(gs);
   ensure_same_srid(tpoint_srid_internal(temp), gserialized_get_srid(gs));
   ensure_same_dimensionality_tpoint_gs(temp, gs);
+  if (gserialized_is_empty(gs))
+    PG_RETURN_NULL();
+  Temporal *temp = PG_GETARG_TEMPORAL(1);
   /* Store fcinfo into a global variable */
   store_fcinfo(fcinfo);
   Temporal *result = distance_tpoint_geo_internal(temp, PointerGetDatum(gs));
@@ -109,12 +109,12 @@ PGDLLEXPORT Datum
 distance_tpoint_geo(PG_FUNCTION_ARGS)
 {
   GSERIALIZED *gs = PG_GETARG_GSERIALIZED_P(1);
-  if (gserialized_is_empty(gs))
-    PG_RETURN_NULL();
-  Temporal *temp = PG_GETARG_TEMPORAL(0);
   ensure_point_type(gs);
   ensure_same_srid(tpoint_srid_internal(temp), gserialized_get_srid(gs));
   ensure_same_dimensionality_tpoint_gs(temp, gs);
+  if (gserialized_is_empty(gs))
+    PG_RETURN_NULL();
+  Temporal *temp = PG_GETARG_TEMPORAL(0);
   /* Store fcinfo into a global variable */
   store_fcinfo(fcinfo);
   Temporal *result = distance_tpoint_geo_internal(temp, PointerGetDatum(gs));
@@ -184,12 +184,12 @@ We continue filling the lifting structure as follows.
 - `lfinfo.restypid = FLOAT8OID;` The result type at each instant is a long float whose Oid in PostgreSQL is denoted as stated.
 - `lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp->flags);` The result is linear if the temporal point passed as argument is linear
 - `lfinfo.invert = INVERT_NO;` The distance function is symmetric and thus no inversion of parameters is needed. In functions that are not symmetric, for example subtraction for temporal numbers, an additional parameter would be passed to the internal C function stating whether the SQL function was called with parameters `(tnumber, number)` or `(number, tnumber)` and thus the built-in lifting infrastructure will call `func(value, number)` or `func(number, value)` for each instant `value@t` of the temporal number.
-- `lfinfo.discont = CONTINUOUS;` The distance function is continuous
+- `lfinfo.discont = CONTINUOUS;` The distance function does not have instantaneous discontinuities.
 - `lfinfo.tpfunc_base = &tpoint_geo_min_dist_at_timestamp;` The function for adding the turning points
 - `lfinfo.tpfunc = NULL;` No function given in this case, it should be filled for the second case below.
-- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` Call the built-in lifting infrastructure. Notice that the third parameter is `NULL` in this case, but would be required for ternary functions. For example, it would be the distance parameter given by the user for the `tdwithin` function.
+- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` Call the built-in lifting infrastructure. Notice that the third parameter is `NULL` in this case, but this parameter would be required for ternary functions. For example, it would be the distance parameter given by the user for the `tdwithin` function.
 
-Similarly, when computing the temporal distance between two temporal points, eventually we arrive at the following C function
+Similarly, when computing the temporal distance between two temporal points, the internal C function is as follows.
 ```
 Temporal *
 distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
