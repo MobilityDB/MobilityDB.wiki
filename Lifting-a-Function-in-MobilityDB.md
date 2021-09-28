@@ -150,6 +150,7 @@ Temporal *
 distance_tpoint_geo_internal(const Temporal *temp, Datum geo)
 {
   LiftedFunctionInfo lfinfo;
+  memset(&lfinfo, 0, sizeof(LiftedFunctionInfo));
   lfinfo.func = (varfunc) get_distance_fn(temp->flags);
   lfinfo.numparam = 2;
   lfinfo.restypid = FLOAT8OID;
@@ -194,8 +195,9 @@ Similarly, when computing the temporal distance between two temporal points, the
 Temporal *
 distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
 {
-  datum_func2 func = get_distance_fn(temp->flags);
   LiftedFunctionInfo lfinfo;
+  memset(&lfinfo, 0, sizeof(LiftedFunctionInfo));
+  lfinfo.func = (varfunc) get_distance_fn(temp1->flags);
   lfinfo.numparam = 2;
   lfinfo.restypid = FLOAT8OID;
   lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp1->flags) ||  MOBDB_FLAGS_GET_LINEAR(temp2->flags);
