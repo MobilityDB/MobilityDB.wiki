@@ -59,8 +59,92 @@ typedef struct
 ```
 In the functions that implement the temporal distance, we need to fill this structure with the right values and pass them to the built-in lifting infrastructure in MobilityDB. 
 
-Let us consider first the case of computing the temporal distance between a temporal point and a point (or vice versa). The SQL function calls the corresponding external C function, which in turn calls the following function
+Let us consider first the case of computing the temporal distance between a temporal point and a point (or vice versa). We will explain the overall process starting from the definition of the SQL functions as follows.
+```
+CREATE FUNCTION distance(geometry, tgeompoint)
+  RETURNS tfloat
+  AS 'MODULE_PATHNAME', 'distance_geo_tpoint'
+  LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+CREATE FUNCTION distance(tgeompoint, geometry)
+  RETURNS tfloat
+  AS 'MODULE_PATHNAME', 'distance_tpoint_geo'
+  LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+CREATE FUNCTION distance(tgeompoint, tgeompoint)
+  RETURNS tfloat
+  AS 'MODULE_PATHNAME', 'distance_tpoint_tpoint'
+  LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+```
 
+The external C functions are defined as follows. 
+```
+PG_FUNCTION_INFO_V1(distance_geo_tpoint);
+/**
+ * Returns the temporal distance between the geometry/geography point
+ * and the temporal point
+ */
+PGDLLEXPORT Datum
+distance_geo_tpoint(PG_FUNCTION_ARGS)
+{
+  GSERIALIZED *gs = PG_GETARG_GSERIALIZED_P(0);
+  if (gserialized_is_empty(gs))
+    PG_RETURN_NULL();
+  Temporal *temp = PG_GETARG_TEMPORAL(1);
+  ensure_point_type(gs);
+  ensure_same_srid(tpoint_srid_internal(temp), gserialized_get_srid(gs));
+  ensure_same_dimensionality_tpoint_gs(temp, gs);
+  /* Store fcinfo into a global variable */
+  store_fcinfo(fcinfo);
+  Temporal *result = distance_tpoint_geo_internal(temp, PointerGetDatum(gs));
+  PG_FREE_IF_COPY(gs, 0);
+  PG_FREE_IF_COPY(temp, 1);
+  PG_RETURN_POINTER(result);
+}
+
+PG_FUNCTION_INFO_V1(distance_tpoint_geo);
+/**
+ * Returns the temporal distance between the temporal point and the
+ * geometry/geography point
+ */
+PGDLLEXPORT Datum
+distance_tpoint_geo(PG_FUNCTION_ARGS)
+{
+  GSERIALIZED *gs = PG_GETARG_GSERIALIZED_P(1);
+  if (gserialized_is_empty(gs))
+    PG_RETURN_NULL();
+  Temporal *temp = PG_GETARG_TEMPORAL(0);
+  ensure_point_type(gs);
+  ensure_same_srid(tpoint_srid_internal(temp), gserialized_get_srid(gs));
+  ensure_same_dimensionality_tpoint_gs(temp, gs);
+  /* Store fcinfo into a global variable */
+  store_fcinfo(fcinfo);
+  Temporal *result = distance_tpoint_geo_internal(temp, PointerGetDatum(gs));
+  PG_FREE_IF_COPY(temp, 0);
+  PG_FREE_IF_COPY(gs, 1);
+  PG_RETURN_POINTER(result);
+}
+
+PG_FUNCTION_INFO_V1(distance_tpoint_tpoint);
+/**
+ * Returns the temporal distance between the two temporal points
+ */
+PGDLLEXPORT Datum
+distance_tpoint_tpoint(PG_FUNCTION_ARGS)
+{
+  Temporal *temp1 = PG_GETARG_TEMPORAL(0);
+  Temporal *temp2 = PG_GETARG_TEMPORAL(1);
+  ensure_same_srid(tpoint_srid_internal(temp1), tpoint_srid_internal(temp2));
+  ensure_same_dimensionality(temp1->flags, temp2->flags);
+  /* Store fcinfo into a global variable */
+  store_fcinfo(fcinfo);
+  Temporal *result = distance_tpoint_tpoint_internal(temp1, temp2);
+  PG_FREE_IF_COPY(temp1, 0);
+  PG_FREE_IF_COPY(temp2, 1);
+  if (result == NULL)
+    PG_RETURN_NULL();
+  PG_RETURN_POINTER(result);
+}
+```
+As can be seen, these functions just verify the validity of the given arguments and then call the corresponding internal function. Let us start with the case where the arguments are a temporal point and a point.
 ```
 Temporal *
 distance_tpoint_geo_internal(const Temporal *temp, Datum geo)
