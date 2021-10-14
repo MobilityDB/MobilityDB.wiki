@@ -164,15 +164,17 @@ distance_tpoint_geo_internal(const Temporal *temp, Datum geo)
 {
   LiftedFunctionInfo lfinfo;
   memset(&lfinfo, 0, sizeof(LiftedFunctionInfo));
-  lfinfo.func = (varfunc) get_distance_fn(temp->flags);
-  lfinfo.numparam = 2;
+  lfinfo.func = (varfunc) get_pt_distance_fn(temp->flags);
+  lfinfo.numparam = 0;
+  lfinfo.argtypid[0] = lfinfo.argtypid[1] = temp->basetypid;
   lfinfo.restypid = FLOAT8OID;
   lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp->flags);
   lfinfo.invert = INVERT_NO;
   lfinfo.discont = CONTINUOUS;
-  lfinfo.tpfunc_base = &tpoint_geo_min_dist_at_timestamp;
+  lfinfo.tpfunc_base = lfinfo.reslinear ?
+    &tpoint_geo_min_dist_at_timestamp : NULL;
   lfinfo.tpfunc = NULL;
-  Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);
+  Temporal *result = tfunc_temporal_base(temp, geo, &lfinfo);
   return result;
 }
 ```
@@ -194,14 +196,15 @@ get_distance_fn(int16 flags)
 }
 ```
 We continue filling the lifting structure as follows. 
-- `lfinfo.numparam = 2;` There are two parameters as the distance function is binary
+- `lfinfo.numparam = 0;` There are no parameters to be passed to the distance function
+- `lfinfo.argtypid[0] = lfinfo.argtypid[1] = temp->basetypid;` The type of both arguments at each instant are the same as the one in the temporal point
 - `lfinfo.restypid = FLOAT8OID;` The result type at each instant is a long float whose Oid in PostgreSQL is denoted as stated.
 - `lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp->flags);` The result is linear if the temporal point passed as argument is linear
 - `lfinfo.invert = INVERT_NO;` The distance function is symmetric and thus no inversion of parameters is needed. In functions that are not symmetric, for example subtraction for temporal numbers, an additional parameter would be passed to the internal C function stating whether the SQL function was called with parameters `(tnumber, number)` or `(number, tnumber)` and thus the built-in lifting infrastructure will call `func(value, number)` or `func(number, value)` for each instant `value@t` of the temporal number.
 - `lfinfo.discont = CONTINUOUS;` The distance function does not have instantaneous discontinuities.
-- `lfinfo.tpfunc_base = &tpoint_geo_min_dist_at_timestamp;` The function for adding the turning points
+- `lfinfo.tpfunc_base = lfinfo.reslinear ? &tpoint_geo_min_dist_at_timestamp : NULL;` The function for adding the turning points if the result is linear
 - `lfinfo.tpfunc = NULL;` No function given in this case, it should be filled for the second case below.
-- `Temporal *result = tfunc_temporal_base(temp, geo, (Datum) NULL, lfinfo);` Call the built-in lifting infrastructure. Notice that the third parameter is `NULL` in this case, but this parameter would be required for ternary functions. For example, it would be the distance parameter given by the user for the `tdwithin` function.
+- `Temporal *result = tfunc_temporal_base(temp, geo, lfinfo);` Call the built-in lifting infrastructure. Notice that one parameter would be required, for example, for the `tdwithin` function: it would be the distance parameter given by the user in the query.
 
 Similarly, when computing the temporal distance between two temporal points, the internal C function is as follows.
 ```
@@ -210,21 +213,22 @@ distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
 {
   LiftedFunctionInfo lfinfo;
   memset(&lfinfo, 0, sizeof(LiftedFunctionInfo));
-  lfinfo.func = (varfunc) get_distance_fn(temp1->flags);
-  lfinfo.numparam = 2;
+  lfinfo.func = (varfunc) get_pt_distance_fn(temp1->flags);
+  lfinfo.numparam = 0;
   lfinfo.restypid = FLOAT8OID;
-  lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp1->flags) ||  MOBDB_FLAGS_GET_LINEAR(temp2->flags);
+  lfinfo.reslinear = MOBDB_FLAGS_GET_LINEAR(temp1->flags) ||
+    MOBDB_FLAGS_GET_LINEAR(temp2->flags);
   lfinfo.invert = INVERT_NO;
   lfinfo.discont = CONTINUOUS;
   lfinfo.tpfunc_base = NULL;
-  lfinfo.tpfunc = lfinfo.reslinear ? &tpointseq_min_dist_at_timestamp : NULL;
-  Temporal *result = sync_tfunc_temporal_temporal(temp1, temp2, (Datum) NULL, lfinfo);
+  lfinfo.tpfunc = lfinfo.reslinear ? &tpoint_min_dist_at_timestamp : NULL;
+  Temporal *result = sync_tfunc_temporal_temporal(temp1, temp2, &lfinfo);
   return result;
 }
 ```
 The function fills the lifting structure similarly as above, excepted that now 
 - the result is linear as soon as at least one of the temporal points given as arguments is linear
-- we need to provide the function for adding the turning points, `tpointseq_min_dist_at_timestamp` in this case. Notice that turning points are added only if the resulting temporal float is linear.
+- we need to provide the function for adding the turning points, `tpointseq_min_dist_at_timestamp` in this case. 
 
 Finally, the function calls the built-in function `sync_tfunc_temporal_temporal` which computes in a single pass (this is crucial for achieving good perfomance) the synchronization and the computation of the lifted function, adding the turning points when necessary.
 
