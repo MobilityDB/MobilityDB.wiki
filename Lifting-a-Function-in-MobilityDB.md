@@ -6,23 +6,23 @@ MobilityDB provides a generic infrastructure for lifting functions and operators
 
 The lifting of functions and operators must take into account the following characteristic of the function to be lifted.
 1. The number of arguments of the function:
- - unary functions, such as `degrees` for temporal floats or `setPrecision` for temporal points.
- - binary functions and operators, such as arithmetic operators and comparisons (e.g., `+` or `<`) or spatial relationships functions (e.g.,`tintersects`).
+   - unary functions, such as `degrees` for temporal floats or `setPrecision` for temporal points.
+   - binary functions and operators, such as arithmetic operators and comparisons (e.g., `+` or `<`) or spatial relationships functions (e.g.,`tintersects`).
 2. The type of the arguments for binary functions:
-  - a temporal type and a base type. In this case, the non-lifted function is applied to each instant of the temporal type.
-  - two temporal types. In this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
+    - a temporal type and a base type. In this case, the non-lifted function is applied to each instant of the temporal type.
+    - two temporal types. In this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
 4. Whether the type of the arguments may vary. For example, temporal numbers can be of different base type (that is, integer and float). Therefore, the Oids (i.e., PostgreSQL object identifiers) of the arguments must be taken into account when computing binary operators (e.g., `+` or `<`) for temporal numbers.
 5. The number of optional parameters of the function:
- - no arguments, such as most spatial relationships functions (e.g., `tintersects`).
- - one argument, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
- - two arguments, e.g., when assembling a temporal point from two temporal floats, the SRID and and a boolean flag stating whether the resulting temporal point is geometric or geographic are needed.
+   - no arguments, such as most spatial relationships functions (e.g., `tintersects`).
+   - one argument, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
+   - two arguments, e.g., when assembling a temporal point from two temporal floats, the SRID and and a boolean flag stating whether the resulting temporal point is geometric or geographic are needed.
 6. The result type of the function at every instant. For example, it would be either integer or float for arithmetic operators but would be a boolean for comparisons.
 7. Whether the result is linear or stepwise. Obviously, this is required only for base types that are continuous, such as floats or points. For example, the result of arithmetic operators over temporal floats will be linear if at least one argument is linear. 
 8. Whether the base function is symmetric. For example, considering arithmetic operators, addition and multiplication are symmetric, while subtraction and division are not.
 9. Whether the function has instantaneous discontinuities at the crossings. Examples of such functions are temporal comparisons for temporal floats or temporal spatial relationships since the value of the result may change immediately before, at, or immediately after a crossing.
 10. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. We need to consider two cases depending on the type of the arguments as follows
-   - a temporal type and a base type: in this case the non-lifted function is applied to each instant of the temporal type.
-   - two temporal types: in this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
+    - a temporal type and a base type: in this case the non-lifted function is applied to each instant of the temporal type.
+    - two temporal types: in this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
 
    Turning points may be added in each of the above cases. For the first case above, none of the arithmetic operators (`+`, `-`, `*`, `/`) require to add a turning point when computing `tfloat <op> base` but for when computing the temporal distance `tpoint <-> point` we need to add a turning point at the shortest distance between the temporal point and the point. For the second case above, `tfloat + tfloat` only needs to synchronize the arguments while `tfloat * tfloat` requires in addition to add the turning point, which is the timestamp in which the linear functions defined by the two segments are equal. 
 
