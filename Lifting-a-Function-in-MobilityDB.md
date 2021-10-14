@@ -11,7 +11,7 @@ The lifting of functions and operators must take into account the following char
 2. The type of the arguments for binary functions:
     - a temporal type and a base type, such as `tfloat + float`. In this case, the non-lifted function is applied to each instant of the temporal type.
     - two temporal types, such as `tfloat + tfloat`. In this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
-4. Whether the type of the arguments may vary. For example, temporal numbers can be of different base type (that is, `integer` and `float`). Therefore, the Oids (i.e., PostgreSQL object identifiers) of the arguments must be taken into account when computing binary operators (e.g., `+` or `<`) for temporal numbers.
+4. Whether the type of the arguments may vary. For example, temporal numbers can be of different base type (that is, `integer` or `float`). Therefore, the Oids (i.e., PostgreSQL object identifiers) of the arguments must be taken into account when computing binary operators (e.g., `+` or `<`) for temporal numbers.
 5. The number of optional parameters of the function:
    - no arguments, such as most spatial relationships functions (e.g., `tintersects`).
    - one argument, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
