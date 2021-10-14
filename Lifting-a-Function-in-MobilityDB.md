@@ -36,7 +36,7 @@ Consider the first case above, when one of the arguments is temporal and another
 
 ![Adding a turning point for distance(tpoint, point)](https://docs.mobilitydb.com/pub/lifting_base.png)
 
-When computing the temporal distance, we need to add the turning point at time `t` at which the distance between point `p` and the segment defined by the points `p1` and `p2` is minimal. Thus, the result of the temporal distance would be composed of three instants: `[ST_Distance(p1, p)@t1, ST_Distance(p, q)@t, ST_Distance(p2, p)@t2]`. The MobilityDB function that computes this turning point is called `tpoint_geo_min_dist_at_timestamp`.
+When computing the temporal distance, we need to add the turning point at the timestamp `t` at which the distance between point `p` and the segment defined by the points `p1` and `p2` is minimal. Thus, the result of the temporal distance would be composed of three instants: `[ST_Distance(p1, p)@t1, ST_Distance(p, q)@t, ST_Distance(p2, p)@t2]`. The MobilityDB function that computes this turning point is called `tpoint_geo_min_dist_at_timestamp`.
 
 Now, consider the second case above when both arguments are temporal points. The first thing to do is to synchronize the two temporal points as illustrated by the following figure
 
