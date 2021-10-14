@@ -4,16 +4,23 @@ Consider the arithmetic operators  `+`, `-`, `*`, and `/`. These operators requi
 
 MobilityDB provides a generic infrastructure for lifting functions and operators on temporal types. These functions are used for lifting arithmetic operators (`+`, `-`, `*`, `/`), Boolean operators (`and`, `or`, `not`), comparisons (`<`, `<=`, `>`, `>=`), distance (`<->`), spatial relationships (`tcontains`), etc.
 
-The lifting of functions and operators must take into account the following characteristic of the function to be lifted
-1. The number of arguments of the function, as follows,
-   - binary functions and operators, such as arithmetic functions or binary spatial relationships functions (e.g., `tintersects`).
-   - ternary functions, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
-   - quaternary functions which apply binary operators (e.g., `+` or `<`) to temporal number types that can be of different base type (that is, integer and float), and thus the third and fourth arguments are the Oids (i.e., PostgreSQL object identifiers) of the first two arguments.
-2. The result type of the function at every instant. For example, it would be either integer or float for arithmetic operators but would be boolean for comparisons.
-3. Whether the result is linear or stepwise. Obviously, this is required only for base types that are continuous, such as floats or points. For example, the result of arithmetic operators over temporal floats will be linear if at least one argument is linear. 
-4. Whether the base function is symmetric. For example, considering arithmetic operators, addition and multiplication are symmetric, while subtraction and division are not.
-5. Whether the function has instantaneous discontinuities at the crossings. Examples of such functions are temporal comparisons for temporal floats or temporal spatial relationships since the value of the result may change immediately before, at, or immediately after a crossing.
-6. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. We need to consider two cases depending on the type of the arguments as follows
+The lifting of functions and operators must take into account the following characteristic of the function to be lifted.
+1. The number of arguments of the function:
+ - unary functions, such as `degrees` for temporal floats or `setPrecision` for temporal points.
+ - binary functions and operators, such as arithmetic operators and comparisons (e.g., `+` or `<`) or spatial relationships functions (e.g.,`tintersects`).
+2. The type of the arguments for binary functions:
+  - a temporal type and a base type. In this case, the non-lifted function is applied to each instant of the temporal type.
+  - two temporal types. In this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
+4. Whether the type of the arguments may vary. For example, temporal numbers can be of different base type (that is, integer and float). Therefore, the Oids (i.e., PostgreSQL object identifiers) of the arguments must be taken into account when computing binary operators (e.g., `+` or `<`) for temporal numbers.
+5. The number of optional parameters of the function:
+ - no arguments, such as most spatial relationships functions (e.g., `tintersects`).
+ - one argument, such as spatial relationships functions that need an additional parameter (e.g., `tdwithin`).
+ - two arguments, e.g., when assembling a temporal point from two temporal floats, the SRID and and a boolean flag stating whether the resulting temporal point is geometric or geographic are needed.
+6. The result type of the function at every instant. For example, it would be either integer or float for arithmetic operators but would be a boolean for comparisons.
+7. Whether the result is linear or stepwise. Obviously, this is required only for base types that are continuous, such as floats or points. For example, the result of arithmetic operators over temporal floats will be linear if at least one argument is linear. 
+8. Whether the base function is symmetric. For example, considering arithmetic operators, addition and multiplication are symmetric, while subtraction and division are not.
+9. Whether the function has instantaneous discontinuities at the crossings. Examples of such functions are temporal comparisons for temporal floats or temporal spatial relationships since the value of the result may change immediately before, at, or immediately after a crossing.
+10. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. We need to consider two cases depending on the type of the arguments as follows
    - a temporal type and a base type: in this case the non-lifted function is applied to each instant of the temporal type.
    - two temporal types: in this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
 
@@ -43,18 +50,24 @@ Here we have two objects o1 and o2. The first object moves from `p1@t1` to `p2@t
 
 A struct named `LiftedFunctionInfo` is used to describe the above characteristics of the function to be lifted. 
 ```
+#define MAX_PARAMS 3
+
 typedef struct
 {
   Datum (*func)(Datum, ...); /**< Variadic function that is lifted */
   int numparam;              /**< Number of parameters of the function */
+  Datum param[MAX_PARAMS];   /**< Datum array for the parameters of the function */
+  bool argoids;              /**< True if the lifted function requires the Oid of the arguments */
+  Oid argtypid[2];           /**< Type of the arguments */
   Oid restypid;              /**< Base type of the result of the function */
   bool reslinear;            /**< True if the result has linear interpolation */
   bool invert;               /**< True if the arguments of the function must be inverted */
-  bool discont;              /**< True if the function has instantaneaous discontinuities */
-  bool (*tpfunc_base)(const TInstant *, const TInstant *, Datum, TimestampTz *);
-                             /**< Turning point function for temporal and base types*/
-  bool (*tpfunc)(const TInstant *, const TInstant *, const TInstant *, const TInstant *, TimestampTz *);
-                             /**< Turning point function for two temporal types */
+  bool discont;              /**< True if the function has instantaneous discontinuities */
+  bool (*tpfunc_base)(const TInstant *, const TInstant *, Datum, Oid, 
+    Datum *, TimestampTz *); /**< Turning point function for temporal and base types*/
+  bool (*tpfunc)(const TInstant *, const TInstant *, bool, const TInstant *,
+     const TInstant *, bool, Datum *,
+     TimestampTz *);         /**< Turning point function for two temporal types */
 } LiftedFunctionInfo;
 ```
 In the functions that implement the temporal distance, we need to fill this structure with the right values and pass them to the built-in lifting infrastructure in MobilityDB. 
