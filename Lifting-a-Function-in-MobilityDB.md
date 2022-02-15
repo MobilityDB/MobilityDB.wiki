@@ -222,7 +222,7 @@ distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
   lfinfo.discont = CONTINUOUS;
   lfinfo.tpfunc_base = NULL;
   lfinfo.tpfunc = lfinfo.reslinear ? &tpoint_min_dist_at_timestamp : NULL;
-  Temporal *result = sync_tfunc_temporal_temporal(temp1, temp2, &lfinfo);
+  Temporal *result = tfunc_temporal_temporal(temp1, temp2, &lfinfo);
   return result;
 }
 ```
@@ -230,5 +230,5 @@ The function fills the lifting structure similarly as above, excepted that now
 - the result is linear as soon as at least one of the temporal points given as arguments is linear
 - we need to provide the function for adding the turning points, `tpointseq_min_dist_at_timestamp` in this case. 
 
-Finally, the function calls the built-in function `sync_tfunc_temporal_temporal` which computes in a single pass (this is crucial for achieving good perfomance) the synchronization and the computation of the lifted function, adding the turning points when necessary.
+Finally, the function calls the built-in function `tfunc_temporal_temporal` which computes in a single pass (this is crucial for achieving good perfomance) the synchronization and the computation of the lifted function, adding the turning points when necessary.
 
