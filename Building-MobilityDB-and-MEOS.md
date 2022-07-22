@@ -1,4 +1,4 @@
-<img src="https://docs.mobilitydb.com/pub/mobilitydb-logo.svg" width="200" alt="MobilityDB Logo" />
+![MobilityDB](https://docs.mobilitydb.com/pub/mobilitydb-logo.svg)
 
 [MobilityDB](https://www.mobilitydb.com) is a database management system for moving object geospatial trajectories, such as GPS traces. It adds support for temporal and spatio-temporal objects to the [PostgreSQL](https://www.postgresql.org/) database and its spatial extension [PostGIS](http://postgis.net/).
 
