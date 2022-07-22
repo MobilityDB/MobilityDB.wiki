@@ -1,4 +1,4 @@
-![MobilityDB](https://docs.mobilitydb.com/pub/mobilitydb-logo.png)
+<img src="https://docs.mobilitydb.com/pub/mobilitydb-logo.png" width="200" alt="MobilityDB Logo" />
 ![MobilityDB](https://docs.mobilitydb.com/pub/meos-logo.png)
 
 
