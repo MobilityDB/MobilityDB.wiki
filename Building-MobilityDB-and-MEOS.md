@@ -8,4 +8,4 @@
 
 This document explains the software architecture for enabling the generation of MobilityDB and MEOS libraries using the same code base.
 
-![MobilityDB](https://docs.mobilitydb.com/pub/mobilitydb_meos.png)
+<img src="https://docs.mobilitydb.com/pub/mobilitydb_meos.png" width="200" alt="MobilityDB MEOS architecture" />
