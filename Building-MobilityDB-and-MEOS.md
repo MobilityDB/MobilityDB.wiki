@@ -14,7 +14,9 @@ The image above shows the three main code directories of the MobilityDB reposito
 * ```meos``` contains code specific to MEOS
 * ```postgis``` contains code from PostGIS
 * ```mobilitydb``` contains code specific to MobilityDB
+
 The figure also shows how these directories are used for building the MobilityDB and the MEOS libraries.
+
 * MEOS includes code from the ```meos``` and ```postgis``` directories
 * MobilityDB includes code from the ```meos```, ```postgis```, and ```mobilitydb``` directories
 
