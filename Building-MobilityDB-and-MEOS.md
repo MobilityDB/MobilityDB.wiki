@@ -22,7 +22,7 @@ The figure also shows how these directories are used for building the MobilityDB
 
 As can be seen in the figure, some code in the ```meos``` directory is not used for MobilityDB. This includes
 * the ```postgres``` directory containing some code borrowed from PostgreSQL. The directory contains code for manipulating base data types (```boolean```, ```integer```, ```float```, and ```text```) and time data types (```timestamptz``` and ```Interval```), as well as hash and sort functions.
-* some function wrappers that hide the internal implementation details.
+* some function wrappers that hide the internal implementation details. Such code can be found in files whose suffix is ```_meos.c``` or functions that are conditionally compiled  using```#if MEOS ... #endif```.
 
 Similarly, some code in the ```postgis``` directory is not used for MEOS. This includes
 * the ```libpgcommon``` directory containing code specific to PostgreSQL.
