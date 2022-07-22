@@ -1,5 +1,5 @@
 
-[MobilityDB](https://www.mobilitydb.com){:target="_blank"} is a database management system for moving object geospatial trajectories, such as GPS traces. It adds support for temporal and spatio-temporal objects to the [PostgreSQL](https://www.postgresql.org/){:target="_blank"} database and its spatial extension [PostGIS](http://postgis.net/){:target="_blank"}.
+[MobilityDB](https://www.mobilitydb.com) is a database management system for moving object geospatial trajectories, such as GPS traces. It adds support for temporal and spatio-temporal objects to the [PostgreSQL](https://www.postgresql.org/) database and its spatial extension [PostGIS](http://postgis.net/).
 
 [MEOS](https://www.libmeos.org) (Mobility Engine, Open Source) is a C library which enables the manipulation of temporal and spatio-temporal data. It is based on MobilityDB's data types and functions.
 
