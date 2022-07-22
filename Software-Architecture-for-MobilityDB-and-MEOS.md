@@ -1,0 +1,1 @@
+This document explains the software architecture for enabling the generation of MobilityDB and MEOS libraries using the same code base.
