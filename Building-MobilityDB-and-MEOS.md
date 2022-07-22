@@ -9,3 +9,10 @@
 This document explains the software architecture for enabling the generation of MobilityDB and MEOS libraries using the same code base.
 
 <img src="https://docs.mobilitydb.com/pub/mobilitydb_meos.png" width="400" alt="MobilityDB MEOS architecture" />
+
+The image above shows the three main code directories of the MobilityDB repository.
+* ```meos``` contains the MEOS code
+* ```postgis``` contains the PostGIS code
+* ```mobilitydb``` contains the MobilityDB code
+
+
