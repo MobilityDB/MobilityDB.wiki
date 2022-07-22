@@ -27,6 +27,7 @@ As can be seen in the figure, some code in the ```meos``` directory is not used 
 Similarly, some code in the ```postgis``` directory is not used for MEOS. This includes
 * a ```libpgcommon``` directory containing code specific to PostgreSQL.
 
+The advantage of this architecture is to enable the use of a single basecode for both libraries MobilityDB and MEOS. This ensures that programs using MEOS have the same behaviour as MobilityDB. A typical use case is in streaming applications that process the more recent observations of mobility data in main memory and when these observations are no longer needed then can be sent to a MobilityDB database.
 
 
 
