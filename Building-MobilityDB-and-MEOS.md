@@ -74,7 +74,7 @@ Tpoint_as_text(PG_FUNCTION_ARGS)
 {
   Temporal *temp = PG_GETARG_TEMPORAL_P(0);
   int dbl_dig_for_wkt = OUT_DEFAULT_DECIMAL_DIGITS;
-  if (PG_NARGS() > 1)
+  if (PG_NARGS() > 1 && ! PG_ARGISNULL(1))
      dbl_dig_for_wkt = PG_GETARG_INT32(1);
   char *str = tpoint_as_text(temp, dbl_dig_for_wkt);
   text *result = cstring2text(str);
@@ -83,7 +83,7 @@ Tpoint_as_text(PG_FUNCTION_ARGS)
   PG_RETURN_TEXT_P(result);
 }
 ```
-As can be seen, the function starts by getting the input parameters, that is, the temporal geometric or geographic point and the optional parameter specifying the number of digits used for printing the floating point values for the coordinates. Then, a call of the MEOS function ```tpoint_as_text``` is performed to obtain the result as a C string. This string is converted into ```text``` value and then returned to PostgreSQL. Notice also that the convention used is that the names of the MobilityDB functions start with an uppercase character, while the corresponding MEOS functions start with a lowercase character.
+As can be seen, the function starts by getting the input parameters, that is, the temporal geometric or geographic point and the optional parameter specifying the number of digits used for printing the floating point values for the coordinates. Then, a call of the MEOS function ```tpoint_as_text``` is performed to obtain the result as a C string. This string is converted into a ```text``` value and then returned to PostgreSQL. Notice also that the convention used is that the names of the MobilityDB functions start with an uppercase character, while the corresponding MEOS functions start with a lowercase character.
 
 As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the test verifying that the second argument of the above function is a *positive* integer should be done in the MEOS function ```tpoint_as_text``` and not in the MobilityDB function ```Tpoint_as_text```. 
 
