@@ -67,7 +67,7 @@ CREATE FUNCTION asText(tgeogpoint)
   LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 ```
 
-The C function definition found in the ```mobilitydb``` is as follows
+The C function definition found in the ```mobilitydb\src``` directory is as follows
 ```
 PGDLLEXPORT Datum
 Tpoint_as_text(PG_FUNCTION_ARGS)
