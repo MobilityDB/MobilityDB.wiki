@@ -55,7 +55,7 @@ As stated above, the directory ```meos``` contains generic functionality pertain
 
 However, most of the functionality of MEOS and MobilityDB is split into both directories ```meos``` and ```mobilitydb```. The general approach for this is that the functionality is entirely provided in the ```meos``` directory using standard C data types as well as the basic C data types borrowed from PostgreSQL such as ```timestamptz``` and ```interval```. This allows us to provide in the ```mobilitydb``` directory thin PostgreSQL wrappers that input the parameters of the function, call the corresponding MEOS function and return the output of the function to PostgreSQL.
 
-This is explained next with the example of the function for output temporal types in Well-Known Text or WKT, a temporal extension of the Open Geospatial Consortium's WKT (https://www.ogc.org/standards/wkt-crs) standard. The SQL function definition found in the ```mobilitydb/sql``` directory is given next
+This is explained next with the example of the function that outputs temporal types in Well-Known Text (WKT) format, a temporal extension of the Open Geospatial Consortium's WKT (https://www.ogc.org/standards/wkt-crs) standard. The SQL function definition found in the ```mobilitydb/sql``` directory is given next
 ```
 CREATE FUNCTION asText(tgeompoint)
   RETURNS text
