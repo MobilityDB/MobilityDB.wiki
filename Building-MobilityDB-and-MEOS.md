@@ -49,7 +49,7 @@ The directory ```mobilitydb``` has the following subdirectories
 * ```src``` containing the MobilityDB source code, which it is divided into the directories ```general```, ```npoint``` and ```point``` as for the ```meos``` directory above
 * ```test``` containing the regression tests
 
-****Separating Functionality between the ```meos``` and the ```mobilitydb``` Directories****
+****Separating Functionality between the Directories****
 
 As stated above, the directory ```meos``` contains generic functionality pertaining to both MEOS and MobilityDB, while the directory ```mobilitydb``` has specific MobilityDB functionality. For example, the lifting infrastructure mentioned above is located in the ```meos``` directory. On the other hand, the temporal indexing and temporal aggregation functionality is located in the ```mobilitydb``` directory, since it builds upon built-in indexing and aggregation functionality provided by PostgreSQL.
 
