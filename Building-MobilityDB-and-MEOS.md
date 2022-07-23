@@ -31,7 +31,7 @@ The advantage of this architecture is to enable the use of a single basecode for
 
 Therefore, programs using MEOS have the same behaviour as MobilityDB. A typical use case for this are streaming applications, which process the more recent observations of mobility data in main memory. When these observations are no longer needed, they can be sent to a MobilityDB database to store them and free the buffers to continue processing the latest observations.
 
-****Detailed directory structure****
+****Detailed Directory Structure****
 
 The directory ```meos``` has the following subdirectories
 * ```include```
