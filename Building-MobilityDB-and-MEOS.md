@@ -85,7 +85,7 @@ Tpoint_as_text(PG_FUNCTION_ARGS)
 ```
 As can be seen, the function starts by getting the input parameters, that is, the temporal geometric or geographic point and the optional parameter specifying the number of digits used for printing the floating point values. Then, a call of the MEOS function ```tpoint_as_text``` is performed to obtain the result as a C string. This string is converted into ```text``` value and then returned to PostgreSQL.
 
-As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and NOT in the MobilityDB function. For example, this means that the test verifying that the second argument of the above function is a *positive* integer should be done in the MEOS function.
+As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the test verifying that the second argument of the above function is a *positive* integer should be done in the MEOS function.
 
 
 
