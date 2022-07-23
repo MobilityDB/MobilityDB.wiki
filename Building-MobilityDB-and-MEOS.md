@@ -36,7 +36,7 @@ Therefore, programs using MEOS have the same behaviour as MobilityDB. A typical 
 The directory ```meos``` has the following subdirectories
 * ```include``` containing the MEOS include files
 * ```postgres``` containing the code borrowed from PostgreSQL
-* ```src``` containing the source code, which it is divided into the directories
+* ```src``` containing the MEOS source code, which it is divided into the directories
 
     - ```general``` containing generic temporal functionality. This includes functionality for the types ```tbool```, ```tint```, ```tfloat```, and ```ttext```, as well as the lifting infrastructure detailed in xxx
     - ```npoint``` containing specific functionality for temporal network points, that is ```tnpoint```
@@ -46,7 +46,7 @@ The directory ```meos``` has the following subdirectories
 The directory ```mobilitydb``` has the following subdirectories
 * ```pg_include``` containing the ```MobilityDB``` include files
 * ```sql``` containing the PostgreSQL definitions of MobilityDB types and functions
-* ```src``` containing the source code, which it is divided into the directories ```general```, ```npoint``` and ```point``` as for the ```meos``` directory above
+* ```src``` containing the MobilityDB source code, which it is divided into the directories ```general```, ```npoint``` and ```point``` as for the ```meos``` directory above
 * ```test``` containing the regression tests
 
 
