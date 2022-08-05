@@ -1,10 +1,10 @@
 # Test structure
 
-Regression tests are under the `test` and `point/test` directories; all paths mentioned hereafter are relative to these directories unless otherwise specified.
+Regression tests are under the `mobilitydb/test` subdirectories, for example `mobilitydb/test/point`; all paths mentioned hereafter are relative to the latter directory unless otherwise specified.
 
-Each test is an SQL file of the form `queries/XX_TESTNAME.test.sql` where `XX` is a sequence number. The testing scripts runs each of these files, saves the output, and compares it with the expected output in the file `expected/XX_TESTNAME.test.out`. A non-empty difference means a failing test, as does a postgres crash. A postgres ERROR does not imply a failing test, allowing to test for normal error cases.
+Each test is an SQL file of the form `queries/XX_TESTNAME.test.sql` where `XX` is a sequence number. The testing scripts runs each of these files, saves the output, and compares it with the expected output in the file `expected/XX_TESTNAME.test.out`. A non-empty difference means a failing test. A PostgreSQL ERROR does not imply a failing test, allowing to test for normal error cases.
 
-Before running the tests, the script will create a local postgres instance, create a new database with MobilityDB, and load testing data from `scripts/load.sql.xz`
+Before running the tests, the script will create a local PostgreSQL instance, create a new database with MobilityDB, and load testing data from `data/load_SUBDIR.sql.xz`
 
 # Running tests
 
