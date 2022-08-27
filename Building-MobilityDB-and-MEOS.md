@@ -39,8 +39,8 @@ The directory `meos` has the following subdirectories
 * `src` containing the MEOS source code, which it is divided into the directories
 
     - `general` containing generic temporal functionality. This includes functionality for the temporal types `tbool`, `tint`, `tfloat`, and `ttext`, the bounding box type `tbox`, the span types `intspan`, `floatspan`, and `period`, as well as the [lifting infrastructure](https://github.com/MobilityDB/MobilityDB/wiki/Lifting-a-Function-in-MobilityDB) that temporally extend traditional functions such as arithmetic operators for numbers or distance operators for geometries.
-    - `npoint` containing specific functionality for temporal network points, that is `tnpoint`
-    - `point` containing specific functionality for temporal points, that is, `tgeompoint` and `tgeogpoint`
+    - `npoint` containing specific functionality for temporal network points, that is, the temporal network point type `tnpoint`
+    - `point` containing specific functionality for temporal points, that is, the temporal point types `tgeompoint` and `tgeogpoint` and the bounding box type `stbox`.
 
 The directory `mobilitydb` has the following subdirectories
 * `pg_include` containing the `MobilityDB` include files
