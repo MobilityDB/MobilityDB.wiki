@@ -34,9 +34,10 @@ Therefore, programs using MEOS have the same behaviour as MobilityDB. A typical 
 ****Detailed Directory Structure****
 
 The directory `meos` has the following subdirectories
+* `examples` containing the MEOS tutorial programs. 
 * `include` containing the MEOS include files
 * `postgres` containing the code borrowed from PostgreSQL
-* `src` containing the MEOS source code, which it is divided into the following directories
+* `src` containing the MEOS source code, which it is divided into the following subdirectories
 
     - `general` containing generic temporal functionality. This includes functionality for the temporal types `tbool`, `tint`, `tfloat`, and `ttext`, the bounding box type `tbox`, the span types `intspan`, `floatspan`, and `period`, as well as the [lifting infrastructure](https://github.com/MobilityDB/MobilityDB/wiki/Lifting-a-Function-in-MobilityDB) that temporally extend traditional functions such as arithmetic operators for numbers or distance operators for geometries.
     - `npoint` containing specific functionality for temporal network points, that is, the type `tnpoint`
