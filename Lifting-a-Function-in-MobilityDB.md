@@ -76,15 +76,15 @@ Let us consider first the case of computing the temporal distance between a temp
 ```
 CREATE FUNCTION distance(geometry, tgeompoint)
   RETURNS tfloat
-  AS 'MODULE_PATHNAME', 'distance_geo_tpoint'
+  AS 'MODULE_PATHNAME', 'Distance_geo_tpoint'
   LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION distance(tgeompoint, geometry)
   RETURNS tfloat
-  AS 'MODULE_PATHNAME', 'distance_tpoint_geo'
+  AS 'MODULE_PATHNAME', 'Distance_tpoint_geo'
   LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION distance(tgeompoint, tgeompoint)
   RETURNS tfloat
-  AS 'MODULE_PATHNAME', 'distance_tpoint_tpoint'
+  AS 'MODULE_PATHNAME', 'Distance_tpoint_tpoint'
   LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 ```
 
