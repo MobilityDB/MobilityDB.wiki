@@ -90,66 +90,66 @@ CREATE FUNCTION distance(tgeompoint, tgeompoint)
 
 These SQL functions call the external C functions defined as follows. 
 ```
-PG_FUNCTION_INFO_V1(distance_geo_tpoint);
+PG_FUNCTION_INFO_V1(Distance_geo_tpoint);
 /**
  * Returns the temporal distance between the geometry/geography point
  * and the temporal point
  */
 PGDLLEXPORT Datum
-distance_geo_tpoint(PG_FUNCTION_ARGS)
+Distance_geo_tpoint(PG_FUNCTION_ARGS)
 {
   GSERIALIZED *gs = PG_GETARG_GSERIALIZED_P(0);
   Temporal *temp = PG_GETARG_TEMPORAL(1);
   ensure_point_type(gs);
-  ensure_same_srid(tpoint_srid_internal(temp), gserialized_get_srid(gs));
+  ensure_same_srid(tpoint_srid(temp), gserialized_get_srid(gs));
   ensure_same_dimensionality_tpoint_gs(temp, gs);
   if (gserialized_is_empty(gs))
     PG_RETURN_NULL();
   /* Store fcinfo into a global variable */
   store_fcinfo(fcinfo);
-  Temporal *result = distance_tpoint_geo_internal(temp, PointerGetDatum(gs));
+  Temporal *result = distance_tpoint_geo(temp, PointerGetDatum(gs));
   PG_FREE_IF_COPY(gs, 0);
   PG_FREE_IF_COPY(temp, 1);
   PG_RETURN_POINTER(result);
 }
 
-PG_FUNCTION_INFO_V1(distance_tpoint_geo);
+PG_FUNCTION_INFO_V1(Distance_tpoint_geo);
 /**
  * Returns the temporal distance between the temporal point and the
  * geometry/geography point
  */
 PGDLLEXPORT Datum
-distance_tpoint_geo(PG_FUNCTION_ARGS)
+Distance_tpoint_geo(PG_FUNCTION_ARGS)
 {
   Temporal *temp = PG_GETARG_TEMPORAL(0);
   GSERIALIZED *gs = PG_GETARG_GSERIALIZED_P(1);
   ensure_point_type(gs);
-  ensure_same_srid(tpoint_srid_internal(temp), gserialized_get_srid(gs));
+  ensure_same_srid(tpoint_srid(temp), gserialized_get_srid(gs));
   ensure_same_dimensionality_tpoint_gs(temp, gs);
   if (gserialized_is_empty(gs))
     PG_RETURN_NULL();
   /* Store fcinfo into a global variable */
   store_fcinfo(fcinfo);
-  Temporal *result = distance_tpoint_geo_internal(temp, PointerGetDatum(gs));
+  Temporal *result = distance_tpoint_geo(temp, PointerGetDatum(gs));
   PG_FREE_IF_COPY(temp, 0);
   PG_FREE_IF_COPY(gs, 1);
   PG_RETURN_POINTER(result);
 }
 
-PG_FUNCTION_INFO_V1(distance_tpoint_tpoint);
+PG_FUNCTION_INFO_V1(Distance_tpoint_tpoint);
 /**
  * Returns the temporal distance between the two temporal points
  */
 PGDLLEXPORT Datum
-distance_tpoint_tpoint(PG_FUNCTION_ARGS)
+Distance_tpoint_tpoint(PG_FUNCTION_ARGS)
 {
   Temporal *temp1 = PG_GETARG_TEMPORAL(0);
   Temporal *temp2 = PG_GETARG_TEMPORAL(1);
-  ensure_same_srid(tpoint_srid_internal(temp1), tpoint_srid_internal(temp2));
+  ensure_same_srid(tpoint_srid(temp1), tpoint_srid(temp2));
   ensure_same_dimensionality(temp1->flags, temp2->flags);
   /* Store fcinfo into a global variable */
   store_fcinfo(fcinfo);
-  Temporal *result = distance_tpoint_tpoint_internal(temp1, temp2);
+  Temporal *result = distance_tpoint_tpoint(temp1, temp2);
   PG_FREE_IF_COPY(temp1, 0);
   PG_FREE_IF_COPY(temp2, 1);
   if (result == NULL)
@@ -160,7 +160,7 @@ distance_tpoint_tpoint(PG_FUNCTION_ARGS)
 As can be seen, these functions just verify the validity of the given arguments and then call the corresponding internal function. Let us start with the case where the arguments are a temporal point and a point.
 ```
 Temporal *
-distance_tpoint_geo_internal(const Temporal *temp, Datum geo)
+distance_tpoint_geo(const Temporal *temp, Datum geo)
 {
   LiftedFunctionInfo lfinfo;
   memset(&lfinfo, 0, sizeof(LiftedFunctionInfo));
@@ -209,7 +209,7 @@ We continue filling the lifting structure as follows.
 Similarly, when computing the temporal distance between two temporal points, the internal C function is as follows.
 ```
 Temporal *
-distance_tpoint_tpoint_internal(const Temporal *temp1, const Temporal *temp2)
+distance_tpoint_tpoint(const Temporal *temp1, const Temporal *temp2)
 {
   LiftedFunctionInfo lfinfo;
   memset(&lfinfo, 0, sizeof(LiftedFunctionInfo));
