@@ -7,4 +7,4 @@ The current members in alphabetical order and their main responsibilities are gi
 *  Darafei Praliaskouski: integration with [PostGIS](https://postgis.net/)
 *  Mahmoud Sakr: co-founder of the MobilityDB project, [MobilityDB workshop](https://github.com/MobilityDB/MobilityDB-workshop), co-chair of the OGC Moving Feature Standard Working Group ([MF-SWG](https://www.ogc.org/projects/groups/movfeatswg))
 *  Vicky Vergara: integration with [pgRouting](https://pgrouting.org/), liaison with [OSGeo](https://osgeo.org/)
-*  Esteban Zim&aacute;nyi (chair): co-founder of the MobilityDB project, overall project coordination, main contributor of the backend code, [BerlinMOD benchmark](https://github.com/MobilityDB/MobilityDB-BerlinMOD), [MobilityDB-python](https://github.com/MobilityDB/MobilityDB-python)
+*  Esteban Zim&aacute;nyi (chair): co-founder of the MobilityDB project, overall project coordination, main contributor of the backend code, [BerlinMOD benchmark](https://github.com/MobilityDB/MobilityDB-BerlinMOD)
