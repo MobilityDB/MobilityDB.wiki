@@ -6,7 +6,7 @@
 
 [MEOS](https://www.libmeos.org) (Mobility Engine, Open Source) is a C library which enables the manipulation of temporal and spatio-temporal data. It is the core component of MobilityDB.
 
-The relationship between MobilityDB and MEOS is represented intuitively in the following figure.
+The relationship between MobilityDB and MEOS is represented in the following figure.
 
 <img src="https://docs.mobilitydb.com/pub/mobilitydb_meos_components.png" width="700" alt="MobilityDB MEOS components" />
 
