@@ -27,7 +27,7 @@ We explain next the architecture enabling the generation of both MobilityDB and 
 
 The figure above shows the three main code directories of the MobilityDB repository.
 * `meos` contains code specific to MEOS
-* `postgis` contains code from PostGIS
+* `postgis` contains code borrowed from PostGIS
 * `mobilitydb` contains code specific to MobilityDB
 
 The figure also shows how these directories are used for building the MobilityDB and the MEOS libraries.
@@ -103,6 +103,9 @@ Finally, the MEOS function found in the `meos/src` directory is shown next.
 char *
 tpoint_as_text(const Temporal *temp, int maxdd)
 {
+  /* Validity of parameters */
+  assert(temp != NULL);
+  ensure_non_negative(maxdd);
   char *result;
   assert(temptype_subtype(temp->subtype));
   if (temp->subtype == TINSTANT)
@@ -115,7 +118,7 @@ tpoint_as_text(const Temporal *temp, int maxdd)
 }
 ```
 
-As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the test verifying that the second argument of the above function is a *positive* integer should be done in the MEOS function `tpoint_as_text` and not in the MobilityDB function `Tpoint_as_text`. 
+As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the test verifying that the second argument of the above function is not a negative integer should be done in the MEOS function `tpoint_as_text` and not in the MobilityDB function `Tpoint_as_text`. 
 
 
 
