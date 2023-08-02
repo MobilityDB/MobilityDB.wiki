@@ -119,7 +119,7 @@ tpoint_as_text(const Temporal *temp, int maxdd)
 }
 ```
 
-As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the test verifying that the second argument of the above function is not a negative integer should be done in the MEOS function `tpoint_as_text` and not in the MobilityDB function `Tpoint_as_text`. 
+As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the tests verifying the validity of the arguments should be done in the MEOS function `tpoint_as_text` and not in the MobilityDB function `Tpoint_as_text`. 
 
 
 
