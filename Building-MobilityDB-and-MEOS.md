@@ -103,9 +103,10 @@ Finally, the MEOS function found in the `meos/src` directory is shown next.
 char *
 tpoint_as_text(const Temporal *temp, int maxdd)
 {
-  /* Validity of parameters */
+  /* Ensure validity of the arguments */
   assert(temp != NULL);
   ensure_non_negative(maxdd);
+
   char *result;
   assert(temptype_subtype(temp->subtype));
   if (temp->subtype == TINSTANT)
