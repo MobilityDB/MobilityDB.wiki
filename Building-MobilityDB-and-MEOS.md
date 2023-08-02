@@ -16,7 +16,7 @@ MobilityDB extends PostgreSQL and PostGIS types with temporal features thus enab
 
 On the other hand, many applications require to manipulate temporal features in programs, that is, independently of any database. A typical example is  stream processing, in which the more recent observations of mobility data are processed in main memory. When these observations are no longer needed, they can be sent to a MobilityDB database to store them and free the buffers to continue processing the latest observations. This is role of the MEOS library. As can be seen in the figure above, MEOS contains the type definitions and corresponding operations for MobilityDB temporal types, as well as the corresponding base types from PostgreSQL and PostGIS. One way to see MEOS, is that it contains the components of MobilityDB that are independent of PostgreSQL.
 
-An important aspect to be emphasized is that MobilityDB and MEOS share the same codebase, so that the same operation performed in a program running in main memory and in MobilityDB on PostgreSQL will return exactly the same result. Furthermore, bindings of the MEOS library for various programming languages are being developed: [PyMEOS](https://github.com/MobilityDB/PyMEOS) for Python, as well as similar bindings for Java and C#.
+An important aspect to be emphasized is that MobilityDB and MEOS share the same codebase, so that the same operation performed in a C program running in main memory and in a SQL query in MobilityDB on top of PostgreSQL will return exactly the same result. Furthermore, bindings of the MEOS library for various programming languages are being developed: [PyMEOS](https://github.com/MobilityDB/PyMEOS) for Python, as well as similar bindings for Java and C#.
 
 
 ## Software Architecture
@@ -68,7 +68,7 @@ As stated above, the directory `meos` contains generic functionality pertaining 
 
 However, most of the functionality of MEOS and MobilityDB is split into both directories `meos` and `mobilitydb`. The general approach for this is that the functionality is entirely provided in the `meos` directory using standard C data types as well as the basic C data types borrowed from PostgreSQL such as `timestamptz` and `interval`. This allows us to provide in the `mobilitydb` directory thin PostgreSQL wrappers that input the parameters of the function, call the corresponding MEOS function, and return the output of the function to PostgreSQL.
 
-This is explained next with the example of the function that outputs temporal types in Well-Known Text (WKT) format, a temporal extension of the [Open Geospatial Consortium](https://www.ogc.org/)'s [WKT](https://www.ogc.org/standards/wkt-crs) standard. The SQL function definition found in the `mobilitydb/sql` directory is given next
+This is explained next with the example of the function that outputs temporal types in Well-Known Text (WKT) format, a temporal extension of the [Open Geospatial Consortium](https://www.ogc.org/)'s [WKT](https://www.ogc.org/standards/wkt-crs) standard. The SQL function definition found in the `mobilitydb/sql` directory is given next.
 ```sql
 CREATE FUNCTION asText(tgeompoint)
   RETURNS text
@@ -80,7 +80,7 @@ CREATE FUNCTION asText(tgeogpoint)
   LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 ```
 
-The C function definition found in the `mobilitydb/src` directory is as follows
+The MobilityDB C function found in the `mobilitydb/src` directory is as follows.
 ```C
 PGDLLEXPORT Datum
 Tpoint_as_text(PG_FUNCTION_ARGS)
@@ -96,7 +96,24 @@ Tpoint_as_text(PG_FUNCTION_ARGS)
   PG_RETURN_TEXT_P(result);
 }
 ```
-As can be seen, the function starts by getting the input parameters, that is, the temporal geometric or geographic point and the optional parameter specifying the number of digits used for printing the floating point values of the coordinates. Then, a call of the MEOS function `tpoint_as_text` is performed to obtain the result as a C string. This string is converted into a `text` value and then returned to PostgreSQL. Notice also that the convention used is that the names of the MobilityDB functions start with an uppercase character, while the corresponding MEOS functions start with a lowercase character.
+As can be seen, the function starts by getting the input parameters, that is, the temporal geometric or geographic point and the optional parameter specifying the number of digits used for printing the floating point values of the coordinates. Then, a call of the MEOS function `tpoint_as_text` is performed to obtain the result as a C string (the function is shown below). This string is converted into a `text` value and then returned to PostgreSQL. Notice also that the convention used is that the names of the MobilityDB functions start with an uppercase character, while the corresponding MEOS functions start with a lowercase character.
+
+Finally, the MEOS function found in the `meos/src` directory is shown next.
+```C
+char *
+tpoint_as_text(const Temporal *temp, int maxdd)
+{
+  char *result;
+  assert(temptype_subtype(temp->subtype));
+  if (temp->subtype == TINSTANT)
+    result = tinstant_to_string((TInstant *) temp, maxdd, &wkt_out);
+  else if (temp->subtype == TSEQUENCE)
+    result = tsequence_to_string((TSequence *) temp, maxdd, false, &wkt_out);
+  else /* temp->subtype == TSEQUENCESET */
+    result = tsequenceset_to_string((TSequenceSet *) temp, maxdd, &wkt_out);
+  return result;
+}
+```
 
 As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the test verifying that the second argument of the above function is a *positive* integer should be done in the MEOS function `tpoint_as_text` and not in the MobilityDB function `Tpoint_as_text`. 
 
