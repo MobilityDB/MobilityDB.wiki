@@ -10,7 +10,7 @@
 
 The relationship between MobilityDB and MEOS is represented in the following figure.
 
-<img src="https://docs.mobilitydb.com/pub/mobilitydb_meos_arch.png" width="700" alt="MobilityDB and MEOS architecture" />
+<img src="https://docs.mobilitydb.com/pub/mobilitydb_meos_comp.png" width="700" alt="MobilityDB and MEOS components" />
 
 MobilityDB extends PostgreSQL and PostGIS types with temporal features thus enabling to represent phenomena that evolve on time. For this, MobilityDB defines the following temporal types: `tbool`, `tint`, `tfloat`, and `ttext`, extending the corresponding PostgreSQL base types `bool`, `int`, `float`, and `text`, as well as `tgeompoint` and `tgeogpoint`, extending the corresponding PostGIS base types `geometry` and `geography`. Each of these types have a rich set of associated operations. On top of that, MobilityDB defines GiST and SP-GiST indexes for temporal types as well the statistics and histogram mechanisms enabling the query optimizer to assess the cost of SQL queries to choose between alternative query plans.
 
