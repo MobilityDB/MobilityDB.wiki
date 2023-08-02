@@ -68,7 +68,7 @@ As stated above, the directory `meos` contains generic functionality pertaining 
 
 However, most of the functionality of MEOS and MobilityDB is split into both directories `meos` and `mobilitydb`. The general approach for this is that the functionality is entirely provided in the `meos` directory using standard C data types as well as the basic C data types borrowed from PostgreSQL such as `timestamptz` and `interval`. This allows us to provide in the `mobilitydb` directory thin PostgreSQL wrappers that input the parameters of the function, call the corresponding MEOS function, and return the output of the function to PostgreSQL.
 
-This is explained next with the example of the function that outputs temporal types in Well-Known Text (WKT) format, a temporal extension of the [Open Geospatial Consortium](https://www.ogc.org/)'s [WKT](https://www.ogc.org/standards/wkt-crs) standard. The SQL function definition found in the `mobilitydb/sql` directory is given next.
+This is explained next with the example of the function that outputs temporal types in Well-Known Text (WKT) format, a temporal extension of the [Open Geospatial Consortium](https://www.ogc.org/)'s [WKT](https://www.ogc.org/standards/wkt-crs) standard. The SQL function definition found in the `mobilitydb/sql/point` directory is given next.
 ```sql
 CREATE FUNCTION asText(tgeompoint)
   RETURNS text
@@ -80,7 +80,7 @@ CREATE FUNCTION asText(tgeogpoint)
   LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 ```
 
-The MobilityDB C function found in the `mobilitydb/src` directory is as follows.
+The MobilityDB C function found in the `mobilitydb/src/point` directory is as follows.
 ```C
 PGDLLEXPORT Datum
 Tpoint_as_text(PG_FUNCTION_ARGS)
@@ -98,7 +98,7 @@ Tpoint_as_text(PG_FUNCTION_ARGS)
 ```
 As can be seen, the function starts by getting the input parameters, that is, the temporal geometric or geographic point and the optional parameter specifying the number of digits used for printing the floating point values of the coordinates. Then, a call of the MEOS function `tpoint_as_text` is performed to obtain the result as a C string (the function is shown below). This string is converted into a `text` value and then returned to PostgreSQL. Notice also that the convention used is that the names of the MobilityDB functions start with an uppercase character, while the corresponding MEOS functions start with a lowercase character.
 
-Finally, the MEOS function found in the `meos/src` directory is shown next.
+Finally, the MEOS function found in the `meos/src/point` directory is shown next.
 ```C
 char *
 tpoint_as_text(const Temporal *temp, int maxdd)
