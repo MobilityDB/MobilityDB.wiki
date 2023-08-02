@@ -90,7 +90,7 @@ Tpoint_as_text(PG_FUNCTION_ARGS)
   int dbl_dig_for_wkt = OUT_DEFAULT_DECIMAL_DIGITS;
   if (PG_NARGS() > 1 && ! PG_ARGISNULL(1))
      dbl_dig_for_wkt = PG_GETARG_INT32(1);
-  /* Call to the MEOS function */
+  /* Call the MEOS function */
   char *str = tpoint_as_text(temp, dbl_dig_for_wkt);
   /* Construct the result */
   text *result = cstring2text(str);
