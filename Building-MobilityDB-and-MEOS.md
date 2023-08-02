@@ -6,9 +6,17 @@
 
 [MEOS](https://www.libmeos.org) (Mobility Engine, Open Source) is a C library which enables the manipulation of temporal and spatio-temporal data. It is the core component of MobilityDB.
 
+The relationship between MobilityDB and MEOS is represented intuitively in the following figure.
+
+<img src="https://docs.mobilitydb.com/pub/mobilitydb_meos_components.png" width="700" alt="MobilityDB MEOS components" />
+
+MobilityDB extends PostgreSQL and PostGIS types with temporal features thus enabling to represent phenomena that evolve on time. For this, MobilityDB defines the following temporal types: `tbool`, `tint`, `tfloat`, and `ttext`, extending the corresponding PostgreSQL base types `bool`, `int`, `float`, and `text`, as well as `tgeompoint` and `tgeogpoint`, extending the corresponding PostGIS base types `geometry` and `geography`. Each of these types have a rich set of associated operations. On top of that, MobilityDB defines GiST and SP-GiST indexes for temporal types as well the statistics and histogram mechanisms enabling the query optimizer to assess the cost of SQL queries to choose between alternative query plans.
+
+On the other hand, many applications require to manipulate these temporal features in programs (that is, in main memory), for example for stream processing, while being able to save on the database less recent data in order to free the memory and buffer to ingest the recent observations. This is role of the MEOS library which is written in C. As can be seen, MEOS contains the type definitions and corresponding operations for MobilityDB temporal types, as well as the corresponding base types from PostgreSQL and PostGIS. One way to see MEOS, is that it contains the components of MobilityDB that are independent of PostgreSQL. An important aspect to be emphasized is that MobilityDB and MEOS share the same codebase, so that the same operation performed in a program running in main memory and in MobilityDB on PostgreSQL will return exactly the same result. Furthermore, bindings of the MEOS library for various programming languages are being developed: [PyMEOS](https://github.com/MobilityDB/PyMEOS) for Python, as well as similar bindings for Java and C#.
+
 This document explains the software architecture for enabling the generation of both MobilityDB and MEOS libraries using the same codebase.
 
-<img src="https://docs.mobilitydb.com/pub/mobilitydb_meos.png" width="400" alt="MobilityDB MEOS architecture" />
+<img src="https://docs.mobilitydb.com/pub/mobilitydb_meos.png" width="400" alt="MobilityDB MEOS codebase" />
 
 The figure above shows the three main code directories of the MobilityDB repository.
 * `meos` contains code specific to MEOS
