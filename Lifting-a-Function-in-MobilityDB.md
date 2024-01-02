@@ -20,7 +20,8 @@ The lifting of functions and operators must take into account the following char
 7. Whether the result is linear or stepwise. Obviously, this is required only for base types that are continuous, such as floats or points. For example, the result of arithmetic operators over temporal floats will be linear if at least one argument is linear. 
 8. Whether the base function is symmetric. For example, considering arithmetic operators, addition and multiplication are symmetric, while subtraction and division are not.
 9. Whether the function has instantaneous discontinuities at the crossings. Examples of such functions are temporal comparisons for temporal floats or temporal spatial relationships since the value of the result may change immediately before, at, or immediately after a crossing.
-10. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. We need to consider two cases depending on the type of the arguments as follows
+10. Whether the ever or always semantics is used. Examples of such functions are eDisjoint or aDisjoint.
+11. Whether intermediate points must be added to take into account the crossings or the turning points (i.e., local minimum/maximum) of the function. We need to consider two cases depending on the type of the arguments as follows
     - a temporal type and a base type: in this case the non-lifted function is applied to each instant of the temporal type.
     - two temporal types: in this case the operands must be synchronized and the function is applied to each pair of synchronized instants.
 
