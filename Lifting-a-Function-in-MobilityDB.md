@@ -50,7 +50,7 @@ Synchronization is done internally by MobilityDB by (1) restricting the two argu
 Here we have two objects o1 and o2. The first object moves from `p1@t1` to `p2@t2` while the second object moves from `p3@t1` to `p1@t2`. The turning point is the defined by the location of the two objects at the time `t` in which the distance between the two objects is minimal. Therefore the result of the temporal function for this segment would be composed of three instants: `[ST_Distance(p1, p3)@t1, ST_Distance(p, q)@t, ST_Distance(p1, p2)@t2]`. The MobilityDB function that computes this turning point is called `tpoint_min_dist_at_timestamp`.
 
 A struct named `LiftedFunctionInfo` is used to describe the above characteristics of the function to be lifted. 
-```
+```c
 #define MAX_PARAMS 1
 #define MAX_ARGS   2
 
@@ -70,7 +70,7 @@ typedef struct
 } LiftedFunctionInfo;
 ```
 where the turning point functions are defined as follows
-```
+```c
 /* Definition of a turning point function for a temporal and a base types */
 typedef int (*tpfunc_base)(Datum, Datum, Datum, TimestampTz, TimestampTz,
   TimestampTz *, TimestampTz *);
@@ -83,7 +83,7 @@ typedef int (*tpfunc_temp)(Datum, Datum, Datum, Datum, Datum, TimestampTz,
 In the functions that implement the temporal distance, we need to fill this structure with the right values and pass them to the built-in lifting infrastructure in MobilityDB. 
 
 Let us consider first the case of computing the temporal distance between a temporal point and a point (or vice versa). We will explain the overall process starting from the definition of the SQL functions as follows.
-```
+```sql
 CREATE FUNCTION distance(geometry(Point), tgeompoint)
   RETURNS tfloat
   AS 'MODULE_PATHNAME', 'Distance_geo_tgeo'
@@ -99,7 +99,7 @@ CREATE FUNCTION distance(tgeompoint, tgeompoint)
 ```
 
 These SQL functions call the external C functions defined for example as follows. 
-```
+```c
 Datum
 Distance_tgeo_geo(PG_FUNCTION_ARGS)
 {
@@ -114,7 +114,7 @@ Distance_tgeo_geo(PG_FUNCTION_ARGS)
 }
 ```
 As can be seen, these functions just input the given arguments and then call the corresponding MEOS internal function. Let us start with the case where the arguments are a temporal point and a point.
-```
+```c
 Temporal *
 distance_tgeo_geo(const Temporal *temp, const GSERIALIZED *gs)
 {
@@ -142,7 +142,7 @@ distance_tgeo_geo(const Temporal *temp, const GSERIALIZED *gs)
 }
 ```
 After verifying the validity of the arguments and declaring the lifting structure `lfinfo`, we set `lfinfo.func` with the distance function to be used. This is done by a call to the function `geo_distance_fn` shown below, which selects the function depending on whether the temporal points have planar or geodetic coordinates, and whether they have 2D or 3D coordinates.
-```
+```c
 datum_func2
 geo_distance_fn(int16 flags)
 {
@@ -165,7 +165,7 @@ We continue filling the lifting structure as follows.
 - `Temporal *result = tfunc_temporal_base(temp, PointerGetDatum(gs), lfinfo);` Call the built-in lifting infrastructure. Notice that one parameter would be required, for example, for the `tdwithin` function: it would be the distance parameter given by the user in the query.
 
 Similarly, when computing the temporal distance between two temporal points, the internal C function is as follows.
-```
+```c
 Temporal *
 distance_tgeo_tgeo(const Temporal *temp1, const Temporal *temp2)
 {
