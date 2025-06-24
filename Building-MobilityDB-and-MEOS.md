@@ -16,8 +16,7 @@ MobilityDB extends PostgreSQL and PostGIS types with temporal features thus enab
 
 On the other hand, many applications require to manipulate temporal features in programs, that is, independently of any database. A typical example is  stream processing, in which the more recent observations of mobility data are processed in main memory. When these observations are no longer needed, they can be sent to a MobilityDB database to store them and free the buffers to continue processing the latest observations. This is role of the MEOS library. As can be seen in the figure above, MEOS contains the type definitions and corresponding operations for MobilityDB temporal types, as well as the corresponding base types from PostgreSQL and PostGIS. One way to see MEOS, is that it contains the components of MobilityDB that are independent of PostgreSQL.
 
-An important aspect to be emphasized is that MobilityDB and MEOS share the same codebase, so that the same operation performed in a C program running in main memory and in a SQL query in MobilityDB on top of PostgreSQL will return exactly the same result. Furthermore, bindings of the MEOS library for various programming languages are being developed: [PyMEOS](https://github.com/MobilityDB/PyMEOS) for Python, as well as similar bindings for Java and C#.
-
+An important aspect to be emphasized is that MobilityDB and MEOS share the same codebase, so that the same operation performed in a C program running in main memory and in a SQL query in MobilityDB on top of PostgreSQL will return exactly the same result. Furthermore, bindings of the MEOS library for various programming languages exist: [PyMEOS](https://github.com/MobilityDB/PyMEOS) for Python, [JMEOS](https://github.com/MobilityDB/JMEOS) for Java, [meos.rs](https://github.com/MobilityDB/meos-rs) for Rust, [GoMEOS](https://github.com/MobilityDB/GoMEOS) for Go, and [MEOS.net](https://github.com/MobilityDB/MEOS.net) for C#.
 
 ## Software Architecture
 
