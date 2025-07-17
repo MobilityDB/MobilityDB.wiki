@@ -501,3 +501,62 @@ ORDER BY 1;
  8 | 1.81604101958325604888
 (8 rows)
 */
+
+WITH ClusteredPoints(K, Geom, Id) AS (
+  SELECT ST_ClusterWithinWin(geom, 0.01) OVER () + 1, Geom, Id
+  FROM Points ),
+Clusters(K, Geom, NoDups, IdArray) AS (
+  SELECT DISTINCT ON (K) K, 
+    ST_AsText(FIRST_VALUE(Geom) OVER W), COUNT(*) OVER W, array_agg(Id) OVER W
+  FROM ClusteredPoints
+  WINDOW W AS (PARTITION BY K) ),
+Distances(K1, K2, NoDups1, NoDups2, Distance) AS (
+  SELECT P1.K, P2.K, P1.NoDups, P2.NoDups,
+    round((P1.Geom <-> P2.Geom)::numeric, 3)
+  FROM Clusters P1, Clusters P2
+  WHERE P1.K != P2.K ),
+Knn(K1, K2, NoDups1, NoDups2, Rank, Distance) AS ( 
+  SELECT K1, K2, NoDups1, NoDups2, Rank, Distance
+  FROM (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY K1 ORDER BY Distance) AS Rank
+    FROM Distances ) T
+  WHERE T.Rank <= 3 ),
+WReachDist(K1, K2, Dist, Dist3, NoDups, WRDist) AS (
+  SELECT T1.K1, T1.K2, T1.Distance, T2.Distance AS Dist3, T2.NoDups1, 
+    T2.NoDups1 * greatest(T1.Distance, T2.Distance)
+  FROM Knn T1, Knn T2 
+  WHERE T1.K2 = T2.K1 AND T2.Rank = 3),
+WLocReachDens(K, WLRDens) AS (
+  SELECT K1, SUM(NoDups) / SUM(WRDist)
+  FROM WReachDist
+  GROUP BY K1 ),
+WNeighReachDens(K, WNRDens) AS (
+  SELECT T.K1, AVG(R.WLRDens)
+  FROM Knn T, WLocReachDens R 
+  WHERE T.K2 = R.K 
+  GROUP BY T.K1),
+ClusterWLOF(K, WLOF) AS (
+  SELECT N.K, N.WNRDens / L.WLRDens AS WLOF
+  FROM WNeighReachDens N, WLocReachDens L
+  WHERE N.K = L.K )
+SELECT unnest(P.IdArray) AS Id, G.WLOF 
+FROM ClusterWLOF G, Clusters P
+WHERE G.K = P.K
+ORDER BY 1;
+
+/*
+ id |          wlof
+----+------------------------
+ A  | 1.81604101958325604888
+ B  | 1.61086601403426790826
+ C  | 1.57079940333593610931
+ D  | 1.00000000000000000000
+ E  | 1.00000000000000000000
+ F  | 1.00000000000000000000
+ G  | 1.00000000000000000000
+ H  | 1.88792391880422203884
+ I  | 1.88792391880422203884
+ J  | 1.88792391880422203884
+ K  | 1.88792391880422203884
+(11 rows)
+*/
