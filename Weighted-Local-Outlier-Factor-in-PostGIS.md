@@ -1,6 +1,9 @@
-```
--- STEPS
+The [Local Outlier Factor](https://en.wikipedia.org/wiki/Local_outlier_factor) is commonly used for finding anomalous data points by measuring the local deviation of a given data point with respect to its neighbors, for example, in [scikit-learn](https://scikit-learn.org/stable/auto_examples/neighbors/plot_lof_outlier_detection.html). When there are duplicates in the data point,  the Weighted Local Outlier Factor (WLOF) algorithm can be used, as implemented for example in [Matlab](https://www.mathworks.com/help/stats/lof.html).
 
+An implementation of the WLOF algorithm in PostGIS is given below, where the different steps of the computation are illustrated.
+
+```SQL
+-- Input points
 DROP TABLE IF EXISTS Points;
 CREATE TABLE Points(Id, Geom) AS
 SELECT 'A', ST_Makepoint(7,6) UNION
@@ -10,12 +13,15 @@ SELECT 'D', ST_Makepoint(4,1) UNION
 SELECT 'E', ST_Makepoint(3,1) UNION
 SELECT 'F', ST_Makepoint(3,0) UNION
 SELECT 'G', ST_Makepoint(4,0) UNION
--- Take into account when the distance to all the K neareast neighbors is 0
+-- Duplicates points so the distance to all the K neareast neighbors is 0
 SELECT 'H', ST_Makepoint(5,5) UNION
 SELECT 'I', ST_Makepoint(5,5) UNION
 SELECT 'J', ST_Makepoint(5,5) UNION
 SELECT 'K', ST_Makepoint(5,5);
-
+```
+The WLOF algorithm treats each set of duplicates as one observation. Defining the set of observations can be done
+either using *equality* of points or using the [ST_ClusterWithinWin](https://postgis.net/docs/ST_ClusterWithinWin.html) for grouping in a cluster the geometries that are within an epsilon value as shown next. 
+```SQL
 -- Groups obtained using equality
 WITH PointsCount(Geom, NoDups, IdArray) AS (
   SELECT ST_AsText(Geom), COUNT(Geom), array_agg(Id)
@@ -40,7 +46,7 @@ SELECT * FROM Clusters;
 (8 rows)
 */
 
--- Groups obtained using ST_ClusterWithin with an epsilon value (here 0.01)
+-- Groups obtained using ST_ClusterWithinWin with an epsilon value (here 0.01)
 WITH ClusteredPoints(K, Geom, Id) AS (
   SELECT ST_ClusterWithinWin(geom, 0.01) OVER () + 1, Geom, Id
   FROM Points ),
@@ -64,7 +70,11 @@ SELECT * FROM Clusters;
  8 | POINT(7 6) |      1 | {A}
 (8 rows)
 */
+```
 
+In the following we will use the `ST_ClusterWithinWin` function with an epsilon value for defining the clusters.
+
+```SQL
 WITH ClusteredPoints(K, Geom, Id) AS (
   SELECT ST_ClusterWithinWin(geom, 0.01) OVER () + 1, Geom, Id
   FROM Points ),
