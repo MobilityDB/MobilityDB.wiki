@@ -147,7 +147,7 @@ Knn(K1, K2, NoDups1, NoDups2, Rank, Distance) AS (
     SELECT *, ROW_NUMBER() OVER (PARTITION BY K1 ORDER BY Distance) AS Rank
     FROM Distances ) T
   WHERE T.Rank <= 3 ),
-WReachDist(K1, K2, Dist, Dist3, NoDups, RDist) AS (
+WReachDist(K1, K2, Dist, Dist3, NoDups, WRDist) AS (
   SELECT T1.K1, T1.K2, T1.Distance, T2.Distance AS Dist3, T2.NoDups1, 
     T2.NoDups1 * greatest(T1.Distance, T2.Distance)
   FROM Knn T1, Knn T2 
@@ -157,7 +157,7 @@ FROM WReachDist
 ORDER BY 1,3;
 
 /*
- k1 | k2 | dist  | dist3 | nodups | rdist
+ k1 | k2 | dist  | dist3 | nodups | wrdist
 ----+----+-------+-------+--------+--------
   1 |  8 | 2.236 | 6.083 |      1 |  6.083
   1 |  7 | 4.000 | 4.472 |      1 |  4.472
@@ -205,13 +205,13 @@ Knn(K1, K2, NoDups1, NoDups2, Rank, Distance) AS (
     SELECT *, ROW_NUMBER() OVER (PARTITION BY K1 ORDER BY Distance) AS Rank
     FROM Distances ) T
   WHERE T.Rank <= 3 ),
-WReachDist(K1, K2, Dist, Dist3, NoDups, RDist) AS (
+WReachDist(K1, K2, Dist, Dist3, NoDups, WRDist) AS (
   SELECT T1.K1, T1.K2, T1.Distance, T2.Distance AS Dist3, T2.NoDups1, 
     T2.NoDups1 * greatest(T1.Distance, T2.Distance)
   FROM Knn T1, Knn T2 
   WHERE T1.K2 = T2.K1 AND T2.Rank = 3),
 WLocReachDist(K, WLRDist) AS (
-  SELECT K1, SUM(RDist) / SUM(NoDups)
+  SELECT K1, SUM(WRDist) / SUM(NoDups)
   FROM WReachDist
   GROUP BY K1 )
 SELECT *
