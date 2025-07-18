@@ -17,7 +17,7 @@ SELECT 'G', ST_Makepoint(4,0) UNION
 SELECT 'H', ST_Makepoint(5,5) UNION
 SELECT 'I', ST_Makepoint(5,5) UNION
 SELECT 'J', ST_Makepoint(5,5) UNION
-SELECT 'CK', ST_Makepoint(5,5);
+SELECT 'K', ST_Makepoint(5,5);
 ```
 The WLOF algorithm treats each set of duplicates as one observation. Defining the set of observations can be done
 either using *equality* of points or using the [ST_ClusterWithinWin](https://postgis.net/docs/ST_ClusterWithinWin.html) for grouping in a cluster the geometries that are within an epsilon value as shown next. 
