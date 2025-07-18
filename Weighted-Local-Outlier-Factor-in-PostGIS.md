@@ -13,7 +13,7 @@ SELECT 'D', ST_Makepoint(4,1) UNION
 SELECT 'E', ST_Makepoint(3,1) UNION
 SELECT 'F', ST_Makepoint(3,0) UNION
 SELECT 'G', ST_Makepoint(4,0) UNION
--- Duplicates points so the distance to all the K nearest neighbors is 0
+-- Duplicate points so the distance to all their K nearest neighbors is 0
 SELECT 'H', ST_Makepoint(5,5) UNION
 SELECT 'I', ST_Makepoint(5,5) UNION
 SELECT 'J', ST_Makepoint(5,5) UNION
