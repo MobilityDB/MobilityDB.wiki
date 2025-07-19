@@ -58,7 +58,7 @@ Clusters(CK, Geom, NoDups, IdArray) AS (
 SELECT * FROM Clusters;
 
 /*
- dk |    geom    | nodups |  idarray
+ ck |    geom    | nodups |  idarray
 ----+------------+--------+-----------
  1  | POINT(5 5) |      4 | {H,I,CK,J}
  2  | POINT(1 4) |      1 | {C}
