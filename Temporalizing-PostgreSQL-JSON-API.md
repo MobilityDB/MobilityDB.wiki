@@ -346,14 +346,15 @@ FROM TempPizzaShops;
     "shop": "Luigis Pizza",
     "image": null,
     "pizzas": [
-    {
-      "pizzaName": "Salami", 
-      "additionalToppings": ["bacon", "hot-pepper"]
-    },
-    {
-      "pizzaName": "Margherita",
-      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
-    }],
+      {
+        "pizzaName": "Salami", 
+        "additionalToppings": ["bacon", "hot-pepper"]
+      },
+      {
+        "pizzaName": "Margherita",
+        "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+      }
+    ],
     "address": "Unit 9398 Box 2056\nDPO AP 24022",
     "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
   }@2001-01-01 00:00:00+01 */
@@ -389,13 +390,22 @@ Remove specified path, for example, remove the field `additionalToppings` from t
 SELECT ShopData #- '{pizzas, 1, additionalToppings}'
 FROM PizzaShops;
 /*
- {"id": 778,
+{
+  "id": 778,
   "name": "Edward Olson",
   "shop": "Luigis Pizza",
   "pizzas": [
-    {"pizzaName": "Salami", additionalToppings": ["bacon", "hot-pepper"]},
-    {pizzaName": "Margherita"}], ...}
- */
+     {
+       "pizzaName": "Salami", 
+        additionalToppings": ["bacon", "hot-pepper"]
+     },
+     {
+       pizzaName": "Margherita"
+     }
+  ],
+  ...
+}
+*/
 
 SELECT ShopData #- '{pizzas, 1, additionalToppings}'
 FROM TempPizzaShops;
