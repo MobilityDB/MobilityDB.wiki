@@ -386,7 +386,7 @@ FROM TempPizzaShops;
 
 Remove specified path, for example, remove the field `additionalToppings` from the second pizza.
 
-```
+```sql
 SELECT ShopData #- '{pizzas, 1, additionalToppings}'
 FROM PizzaShops;
 /*
@@ -418,7 +418,7 @@ pple"]}], "address": "Unit 9398 Box 2056\nDPO AP 24022", "phoneNumbers": ["(935)
 
 Remove item number from array, for example, remove the first phone number.
 
-```
+```sql
 SELECT (ShopData->'phoneNumbers') - 1
 FROM PizzaShops;
 -- ["(935)503-3765x4154"]
@@ -430,7 +430,7 @@ FROM TempPizzaShops;
 
 Add/modify items, for example, change the first pizza name.
 
-```
+```sql
 SELECT jsonb_set(ShopData->'pizzas', '{0,"pizzaName"}',
   to_jsonb('4 Stagioni'::text), false)
 FROM PizzaShops;
@@ -440,27 +440,67 @@ FROM PizzaShops;
 SELECT tjsonb_set(ShopData->'pizzas', '{0,"pizzaName"}',
   to_jsonb('4 Stagioni'::text), false)
 FROM TempPizzaShops;
-/* [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}, {"pizzaName": "Margherita", "additionalToppings": ["banana", "hot-pepper", "pineapple"]}]@2001-01-01 00:00:00+01 */
+/*
+[
+  {
+    "pizzaName": "Salami",
+    "additionalToppings": ["bacon", "hot-pepper"]
+  },
+  {
+    "pizzaName": "Margherita",
+    "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+  }
+]@2001-01-01 00:00:00+01 */
 ```
 Remove fields with nulls, for example, the \textsf{image} field, as follows.
 
-```
+```sql
 SELECT jsonb_strip_nulls(ShopData) no_nulls
 FROM PizzaShops;
 /*
- {"id": 778, "name": "Edward Olson", "shop": "Luigis Pizza", "pizzas": [{"pizzaName": "Salami", "additionalToppings": ["
-bacon", "hot-pepper"]}, {"pizzaName": "Margherita", "additionalToppings": ["banana", "hot-pepper", "pineapple"]}], "addr
-ess": "Unit 9398 Box 2056\nDPO AP 24022", "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]} */
+{
+  "id": 778,
+  "name": "Edward Olson",
+  "shop": "Luigis Pizza",
+  "pizzas": [
+    {
+      "pizzaName": "Salami", 
+      "additionalToppings": ["bacon", "hot-pepper"]
+    },
+    {
+      "pizzaName": "Margherita",
+      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+    }
+  ],
+  "address": "Unit 9398 Box 2056\nDPO AP 24022",
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
+} */
 
 SELECT tjsonb_strip_nulls(ShopData) no_nulls
 FROM TempPizzaShops;
-/*  {"id": 778, "name": "Edward Olson", "shop": "Luigis Pizza", "pizzas": [{"pizzaName": "Salami", "additionalToppings": ["
-bacon", "hot-pepper"]}, {"pizzaName": "Margherita", "additionalToppings": ["banana", "hot-pepper", "pineapple"]}], "address": "Unit 9398 Box 2056\nDPO AP 24022", "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}@2001-01-01 00:00:00+01 */
+/*
+{
+  "id": 778,
+  "name": "Edward Olson",
+  "shop": "Luigis Pizza",
+  "pizzas": [
+    {
+      "pizzaName": "Salami",
+      "additionalToppings": ["bacon", "hot-pepper"]
+    },
+    {
+      "pizzaName": "Margherita",
+      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+    }
+  ],
+  "address": "Unit 9398 Box 2056\nDPO AP 24022",
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
+}@2001-01-01 00:00:00+01 */
 ```
 
 Insert items, for example, add first phone number.
 
-```
+```sql
 SELECT jsonb_insert(ShopData, '{"phoneNumbers",0}',
   to_jsonb('12345'::text), false) as add_first_phone_number
 FROM PizzaShops;
@@ -472,17 +512,31 @@ FROM PizzaShops;
 SELECT tjsonb_insert(ShopData, '{"phoneNumbers",0}',
   to_jsonb('12345'::text), false) as add_first_phone_number
 FROM TempPizzaShops;
-/*  {"id": 778, "name": "Edward Olson", "shop": "Luigis Pizza", "image": null, "pizzas": [{"pizzaName": "Salami", "addition
-alToppings": ["bacon", "hot-pepper"]}, {"pizzaName": "Margherita", "additionalToppings": ["banana", "hot-pepper", "pinea
-pple"]}], "address": "Unit 9398 Box 2056\nDPO AP 24022", "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}@2001-01-0
-1 00:00:00+01 */
+/*
+{
+  "id": 778,
+  "name": "Edward Olson",
+  "shop": "Luigis Pizza", 
+  "image": null, 
+  "pizzas": [
+    {
+      "pizzaName": "Salami", 
+      "additionalToppings": ["bacon", "hot-pepper"]
+    },
+    {
+      "pizzaName": "Margherita",
+      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+    }
+  ],
+  "address": "Unit 9398 Box 2056\nDPO AP 24022",
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}@2001-01-01 00:00:00+01 */
 ```
 
 ## Tabulate
 
 Extract to record based on type
 
-```
+```sql
 CREATE TYPE pizzaOrder AS (id int, name text, address text);
 SELECT p.*
 FROM PizzaShops CROSS JOIN LATERAL
@@ -493,7 +547,7 @@ jsonb_populate_record(null::pizzaOrder, ShopData) p;
 
 Extract to recordset based on type
 
-```
+```sql
 CREATE TYPE pizza AS ("pizzaName" text, "additionalToppings" text[]);
 SELECT p.*
 FROM PizzaShops CROSS JOIN LATERAL
@@ -504,7 +558,7 @@ FROM PizzaShops CROSS JOIN LATERAL
 
 Extract to record declaring columns
 
-```
+```sql
 SELECT p.*
 FROM PizzaShops CROSS JOIN LATERAL jsonb_to_record(ShopData)
   AS p(id int, "phoneNumbers" text[]);
@@ -513,7 +567,7 @@ FROM PizzaShops CROSS JOIN LATERAL jsonb_to_record(ShopData)
 
 Extract to recordset declaring columns
 
-```
+```sql
 SELECT p.*
 FROM PizzaShops CROSS JOIN LATERAL jsonb_to_recordset(ShopData->'pizzas')
   AS p("pizzaName" text, "additionalToppings" text[]);
@@ -525,7 +579,7 @@ FROM PizzaShops CROSS JOIN LATERAL jsonb_to_recordset(ShopData->'pizzas')
 
 Get item type
 
-```
+```sql
 SELECT jsonb_typeof(ShopData->'id') type_id,
   jsonb_typeof(ShopData->'name') type_name
 FROM PizzaShops;
@@ -533,7 +587,8 @@ FROM PizzaShops;
 ```
 
 Prettify
-```
+
+```sql
 SELECT jsonb_pretty(ShopData->'pizzas')
 FROM PizzaShops;
 /*
