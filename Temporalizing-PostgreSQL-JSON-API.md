@@ -1,10 +1,11 @@
 # Temporalizing PostgreSQL JSON API
 
-In this document we explain how we have temporalized PostgreSQL JSON API in MobilityDB. For this, we will use the [JSON Pizza](https://aiven.io/developer/postgresql-jsonb-cheatsheet) example. 
-
-We start by creating two tables, the first one is the original example using the PostgreSQL `jsonb` type, and a second one using the MobilityDB `tjsonb`type. 
+In this document we explain how we have temporalized PostgreSQL JSON API in MobilityDB. For this, we will use the [JSON Pizza](https://aiven.io/developer/postgresql-jsonb-cheatsheet) example from [Aiven](https://aiven.io/). 
 
 ## Create the tables 
+
+We start by creating two tables, the first one is the original example using the PostgreSQL `jsonb` type, and a second one using the MobilityDB `tjsonb` type. 
+
 
 ```sql
 DROP TABLE IF EXISTS PizzaShops;
@@ -37,7 +38,7 @@ SELECT tjsonb(ShopData, timestamptz '2001-01-01')
 FROM PizzaShops;
 ```
 
-We discuss next various types of JSON operations from a type perspective. We give the queries on both the original table `PizzaShops' and the temporal table `PizzaShops' when there is an equivalent formation; otherwise we explain why the corresponding operation cannot be represented in MobilityDB type system.
+We discuss next various types of JSON operations from a type perspective. We give the queries on both the original table `PizzaShops` and the temporal table `TempPizzaShops` when there is an equivalent formation; otherwise we explain why the corresponding operation cannot be represented in MobilityDB type system.
 
 ## Extract Queries
 
