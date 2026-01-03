@@ -112,7 +112,7 @@ FROM TempPizzaShops;
 
 ## Contains Queries
 
-JSON A contains JSON B, for example whether it contains a field with key `id` and value `778`, as follows.
+JSON A contains JSON B, for example whether it contains a field with key `id` and value `778`.
 
 ```sql
 SELECT ShopData @> '{"id": 778}'::jsonb
@@ -124,7 +124,7 @@ FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
 
-JSON A contains Item B, for example, whether it contains a field `shop`, as follows.
+JSON A contains Item B, for example, whether it contains a field `shop`.
 
 ```sql
 SELECT ShopData ? 'shop'
@@ -136,7 +136,7 @@ FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
 
-JSON A contains any item in B, for example, whether it contains any of the fields `shop` and `cookies` as follows.
+JSON A contains any item in B, for example, whether it contains any of the fields `shop` and `cookies`.
 
 ```sql
 SELECT ShopData ?| ARRAY['shop','cookies']
@@ -148,7 +148,7 @@ FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
 
-JSON A contains all items in B, for example, whether it contains any of the fields `shop` and `cookies` as follows.
+JSON A contains all items in B, for example, whether it contains any of the fields `shop` and `cookies`.
 
 ```sql
 SELECT ShopData ?& ARRAY['shop','cookies']
@@ -468,7 +468,7 @@ FROM TempPizzaShops;
   }
 ]@2001-01-01 00:00:00+01 */
 ```
-Remove fields with nulls, for example, the \textsf{image} field, as follows.
+Remove fields with nulls, for example, the `image` field,.
 
 ```sql
 SELECT jsonb_strip_nulls(ShopData) no_nulls
