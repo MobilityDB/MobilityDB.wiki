@@ -413,10 +413,23 @@ FROM PizzaShops;
 SELECT ShopData #- '{pizzas, 1, additionalToppings}'
 FROM TempPizzaShops;
 /*  
- {"id": 778, "name": "Edward Olson", "shop": "Luigis Pizza", "image": null, "pizzas": [{"pizzaName": "Salami", "addition
-alToppings": ["bacon", "hot-pepper"]}, {"pizzaName": "Margherita", "additionalToppings": ["banana", "hot-pepper", "pinea
-pple"]}], "address": "Unit 9398 Box 2056\nDPO AP 24022", "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}@2001-01-0
-1 00:00:00+01 */
+{
+  "id": 778,
+  "name": "Edward Olson",
+  "shop": "Luigis Pizza",
+  "image": null,
+  "pizzas": [
+    {
+      "pizzaName": "Salami", 
+      "additionalToppings": ["bacon", "hot-pepper"]
+    },
+    {
+      "pizzaName": "Margherita",
+      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+    }
+  ], 
+  "address": "Unit 9398 Box 2056\nDPO AP 24022", 
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}@2001-01-01 00:00:00+01 */
 ```
 
 Remove item number from array, for example, remove the first phone number.
