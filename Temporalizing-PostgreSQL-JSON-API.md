@@ -112,7 +112,7 @@ FROM TempPizzaShops;
 
 ## Contains Queries
 
-JSON A contains JSON B, for example whether it contains a field with key \textsf{id} and value \textsf{778}, as follows.
+JSON A contains JSON B, for example whether it contains a field with key `id` and value `778`, as follows.
 
 ```sql
 SELECT ShopData @> '{"id": 778}'::jsonb
@@ -124,7 +124,7 @@ FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
 
-JSON A contains Item B, for example, whether it contains a field \textsf{shop}, as follows.
+JSON A contains Item B, for example, whether it contains a field `shop`, as follows.
 
 ```sql
 SELECT ShopData ? 'shop'
@@ -136,7 +136,7 @@ FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
 
-JSON A contains any item in B, for example, whether it contains any of the fields \textsf{shop} and \textsf{cookies} as follows.
+JSON A contains any item in B, for example, whether it contains any of the fields `shop` and `cookies` as follows.
 
 ```sql
 SELECT ShopData ?| ARRAY['shop','cookies']
@@ -148,7 +148,7 @@ FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
 
-JSON A contains all items in B, for example, whether it contains any of the fields \textsf{shop} and \textsf{cookies} as follows.
+JSON A contains all items in B, for example, whether it contains any of the fields `shop` and `cookies` as follows.
 
 ```sql
 SELECT ShopData ?& ARRAY['shop','cookies']
@@ -162,7 +162,7 @@ FROM TempPizzaShops;
 
 ## JSON Path Queries
 
-Does JSON path return any item, for example, whether the name of the second pizza is equal to \textsf{"Salami"}.
+Does the JSON path return any item from the JSONB value, for example, whether the name of the second pizza is equal to `"Salami"`.
 
 ```sql
 SELECT ShopData @? '$.pizzas[1].pizzaName == "Salami"'
@@ -174,7 +174,7 @@ FROM TempPizzaShops;
 --  t@2001-01-01 00:00:00+01
 ```
 
-Does JSON path return any item, for example, whether the name of any pizza is equal to \textsf{"Salami"}.
+Does the JSON path return any item from the JSONB value, for example, whether the name of any pizza is equal to `"Salami"`.
 
 ```sql
 SELECT jsonb_path_exists(ShopData, '$.pizzas[*].pizzaName == "Salami"')
@@ -186,20 +186,16 @@ FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
 
-Return JSON path items any item, for example whether there is a pizza named \textsf{"Salami"}.
+Return all items returned by a JSON path from a JSONB value, for example all pizzas named `"Salami"`.
 
 ```sql
 SELECT jsonb_path_query(ShopData, '$.pizzas[*] ? (@.pizzaName == "Salami")')
 FROM PizzaShops;
 -- {"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}
-
--- TODO
-SELECT tjsonb_path_query(ShopData, jsonpath '$.pizzas[*] ? (@.pizzaName == "Salami")')
-FROM TempPizzaShops;
--- 
 ```
+In PostgreSQL `jsonb_path_query` is a set-returning function, which means that it returns a set of JSONB values. Since MobilityDB does not support temporal sets, this function cannot be temporalized. However, the function below allows us to express the same functionality since it returns the set of values satisfying the JSON path expression as a JSONB set, and thus the corresponding temporal function returns a temporal JSONB value.
 
-Return JSON path items any item, for example whether there is a pizza named \textsf{"Salami"}.
+Return all items returned by a JSON path from a JSONB value, as a JSON array, for example all pizzas named `"Salami"`.
 
 ```sql
 SELECT jsonb_path_query_array(ShopData, '$.pizzas[*] ? (@.pizzaName == "Salami")')
@@ -367,7 +363,7 @@ FROM TempPizzaShops;
   }@2001-01-01 00:00:00+01 */
 ```
 
-Remove items in A, for example, remove items \textsf{pizzas} and \textsf{id}.
+Remove items in A, for example, remove items `pizzas` and `id`.
 
 ```sql
 SELECT ShopData - ARRAY['pizzas', 'id']
