@@ -193,7 +193,7 @@ SELECT jsonb_path_query(ShopData, '$.pizzas[*] ? (@.pizzaName == "Salami")')
 FROM PizzaShops;
 -- {"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}
 ```
-In PostgreSQL `jsonb_path_query` is a set-returning function, which means that it returns a set of JSONB values. Since MobilityDB does not support temporal sets, this function cannot be temporalized. However, the function below allows us to express the same functionality since it returns the set of values satisfying the JSON path expression as a JSONB set, and thus the corresponding temporal function returns a temporal JSONB value.
+In PostgreSQL `jsonb_path_query` is a set-returning function, which means that it returns a set of JSONB values. Since MobilityDB does not support temporal sets, this function cannot be temporalized. However, the function below allows us to express the same functionality since it returns the all items returned by a JSON path as a JSONB set, and thus the corresponding temporal function returns a temporal JSONB value.
 
 Return all items returned by a JSON path from a JSONB value, as a JSON array, for example all pizzas named `"Salami"`.
 
