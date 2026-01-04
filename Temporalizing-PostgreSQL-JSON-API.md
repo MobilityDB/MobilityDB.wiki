@@ -40,7 +40,7 @@ FROM PizzaShops;
 
 We discuss next various types of JSON operations from a type perspective. We give the queries on both the original table `PizzaShops` and the temporal table `TempPizzaShops` when there is an equivalent formation; otherwise we explain why the corresponding operation cannot be represented in MobilityDB type system. 
 
-At the end of this document we list several JSONB functions that have not been temporalized. Most of these functions deal with constructing JSONB values. 
+At the end of this document we list several JSONB functions that have not been temporalized. These functions deal with constructing JSONB values and with extracting items from JSONB values as a set of records. 
 
 ## Extract Queries
 
