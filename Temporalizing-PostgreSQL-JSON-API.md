@@ -38,7 +38,9 @@ SELECT tjsonb(ShopData, timestamptz '2001-01-01')
 FROM PizzaShops;
 ```
 
-We discuss next various types of JSON operations from a type perspective. We give the queries on both the original table `PizzaShops` and the temporal table `TempPizzaShops` when there is an equivalent formation; otherwise we explain why the corresponding operation cannot be represented in MobilityDB type system.
+We discuss next various types of JSON operations from a type perspective. We give the queries on both the original table `PizzaShops` and the temporal table `TempPizzaShops` when there is an equivalent formation; otherwise we explain why the corresponding operation cannot be represented in MobilityDB type system. 
+
+At the end of this document we list several JSONB functions that have not been temporalized. Most of these functions deal with constructing JSONB values. 
 
 ## Extract Queries
 
@@ -207,72 +209,6 @@ FROM TempPizzaShops;
 -- [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}]@2001-01-01 00:00:00+01
 ```
 
-## Create JSON Objects
-
-Convert item/row to JSON
-
-```sql
-SELECT to_jsonb(row(33, 'the pizza is in the oven'::text));
--- {"f1": 33, "f2": "the pizza is in the oven"}
-```
-
-Create heterogeneously-typed JSON array
-
-```sql
-SELECT jsonb_build_array(1, 4, 'banana', 'pizza');
--- [1, 4, "banana", "pizza"]
-```
-Build JSON object from list of items
-
-```sql
-SELECT jsonb_build_object('name', 'francesco',
-  'pizzas', ARRAY['Margherita','Diavola']);
--- {"name": "francesco", "pizzas": ["Margherita","Diavola"]}
-```
-
-Convert array to JSON array
-
-```sql
-SELECT array_to_json(ARRAY['banana', 'hot-pepper', 'pineapple']);
--- ["banana","hot-pepper","pineapple"]
-```
-
-Build JSON object from text array
-
-```sql
-SELECT jsonb_object('{{name, francesco}, {pizza, "Margherita"}}');
--- {"name": "francesco", "pizza": "Margherita"}
-```
-
-Build JSON object from key and value arrays
-
-```sql
-SELECT jsonb_object('{name, pizza}', '{francesco, Margherita}');
--- {"name": "francesco", "pizza": "Margherita"}
-```
-
-## Parse Arrays
-
-Convert array elements to JSON rows
-
-```sql
-SELECT p.*
-FROM PizzaShops CROSS JOIN LATERAL
-  jsonb_array_elements(ShopData->'phoneNumbers') p;
--- "(935)503-3765x4154"
--- "(935)12345"
-```
-
-Convert array elements to text rows
-
-```sql
-SELECT p.*
-FROM PizzaShops CROSS JOIN LATERAL
-  jsonb_array_elements_text(ShopData->'phoneNumbers') p;
--- (935)503-3765x4154
--- (935)12345
-```
-
 Return array length
 
 ```sql
@@ -283,48 +219,6 @@ FROM PizzaShops;
 SELECT tjsonb_array_length(ShopData->'phoneNumbers')
 FROM TempPizzaShops;
 -- 2@2001-01-01 00:00:00+01
-```
-
-## Parse Keys
-
-Return key/values as JSON rows
-
-```sql
-SELECT p.*
-FROM PizzaShops CROSS JOIN LATERAL jsonb_each(ShopData) p;
--- id | 778
--- name | "Edward Olson"
--- shop | "Luigis Pizza"
--- pizzas | [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}, ...]
--- address | "Unit 9398 Box 2056\nDPO AP 24022"
--- phoneNumbers | ["(935)503-3765x4154", "(935)12345"]
-```
-
-Return key/values as text rows
-
-```sql
-SELECT p.*
-FROM PizzaShops CROSS JOIN LATERAL jsonb_each_text(ShopData) p;
--- id | 778
--- name | Edward Olson
--- shop | Luigis Pizza
--- pizzas | [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}, ...]
--- address | Unit 9398 Box 2056
---         | DPO AP 24022
--- phoneNumbers | ["(935)503-3765x4154", "(935)12345"]
-```
-
-Extract all keys
-
-```sql
-SELECT jsonb_object_keys(ShopData)
-FROM PizzaShops;
--- id
--- name
--- shop
--- pizzas
--- address
--- phoneNumbers
 ```
 
 ## Edit
@@ -548,6 +442,166 @@ FROM TempPizzaShops;
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}@2001-01-01 00:00:00+01 */
 ```
 
+## Other Functions
+
+Prettify
+
+```sql
+SELECT jsonb_pretty(ShopData->'pizzas')
+FROM PizzaShops;
+/*
+ [                                 +
+     {                             +
+         "pizzaName": "Salami",    +
+         "additionalToppings": [   +
+             "bacon",              +
+             "hot-pepper"          +
+         ]                         +
+     },                            +
+     {                             +
+         "pizzaName": "Margherita",+
+         "additionalToppings": [   +
+             "banana",             +
+             "hot-pepper",         +
+             "pineapple"           +
+         ]                         +
+     }                             +
+ ]
+*/
+
+SELECT tjsonb_pretty(ShopData->'pizzas')
+FROM TempPizzaShops;
+/*
+ "[                                +
+     {                             +
+         "pizzaName": "Salami",    +
+         "additionalToppings": [   +
+             "bacon",              +
+             "hot-pepper"          +
+         ]                         +
+     },                            +
+     {                             +
+         "pizzaName": "Margherita",+
+         "additionalToppings": [   +
+             "banana",             +
+             "hot-pepper",         +
+             "pineapple"           +
+         ]                         +
+     }                             +
+ ]"@2001-01-01 00:00:00+01
+*/
+```
+
+# JSONB functions that have not corresponding temporal versions
+
+## Create JSON Objects
+
+Convert item/row to JSON
+
+```sql
+SELECT to_jsonb(row(33, 'the pizza is in the oven'::text));
+-- {"f1": 33, "f2": "the pizza is in the oven"}
+```
+
+Create heterogeneously-typed JSON array
+
+```sql
+SELECT jsonb_build_array(1, 4, 'banana', 'pizza');
+-- [1, 4, "banana", "pizza"]
+```
+Build JSON object from list of items
+
+```sql
+SELECT jsonb_build_object('name', 'francesco',
+  'pizzas', ARRAY['Margherita','Diavola']);
+-- {"name": "francesco", "pizzas": ["Margherita","Diavola"]}
+```
+
+Convert array to JSON array
+
+```sql
+SELECT array_to_json(ARRAY['banana', 'hot-pepper', 'pineapple']);
+-- ["banana","hot-pepper","pineapple"]
+```
+
+Build JSON object from text array
+
+```sql
+SELECT jsonb_object('{{name, francesco}, {pizza, "Margherita"}}');
+-- {"name": "francesco", "pizza": "Margherita"}
+```
+
+Build JSON object from key and value arrays
+
+```sql
+SELECT jsonb_object('{name, pizza}', '{francesco, Margherita}');
+-- {"name": "francesco", "pizza": "Margherita"}
+```
+
+## Parse Arrays
+
+Convert array elements to JSON rows
+
+```sql
+SELECT p.*
+FROM PizzaShops CROSS JOIN LATERAL
+  jsonb_array_elements(ShopData->'phoneNumbers') p;
+-- "(935)503-3765x4154"
+-- "(935)12345"
+```
+
+Convert array elements to text rows
+
+```sql
+SELECT p.*
+FROM PizzaShops CROSS JOIN LATERAL
+  jsonb_array_elements_text(ShopData->'phoneNumbers') p;
+-- (935)503-3765x4154
+-- (935)12345
+```
+
+## Parse Keys
+
+Return key/values as JSON rows
+
+```sql
+SELECT p.*
+FROM PizzaShops CROSS JOIN LATERAL jsonb_each(ShopData) p;
+-- id | 778
+-- name | "Edward Olson"
+-- shop | "Luigis Pizza"
+-- pizzas | [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}, ...]
+-- address | "Unit 9398 Box 2056\nDPO AP 24022"
+-- phoneNumbers | ["(935)503-3765x4154", "(935)12345"]
+```
+
+Return key/values as text rows
+
+```sql
+SELECT p.*
+FROM PizzaShops CROSS JOIN LATERAL jsonb_each_text(ShopData) p;
+-- id | 778
+-- name | Edward Olson
+-- shop | Luigis Pizza
+-- pizzas | [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}, ...]
+-- address | Unit 9398 Box 2056
+--         | DPO AP 24022
+-- phoneNumbers | ["(935)503-3765x4154", "(935)12345"]
+```
+
+Extract all keys
+
+```sql
+SELECT jsonb_object_keys(ShopData)
+FROM PizzaShops;
+-- id
+-- name
+-- shop
+-- pizzas
+-- address
+-- phoneNumbers
+```
+
 ## Tabulate
 
 Extract to record based on type
@@ -602,50 +656,3 @@ FROM PizzaShops;
 -- number | string
 ```
 
-Prettify
-
-```sql
-SELECT jsonb_pretty(ShopData->'pizzas')
-FROM PizzaShops;
-/*
- [                                 +
-     {                             +
-         "pizzaName": "Salami",    +
-         "additionalToppings": [   +
-             "bacon",              +
-             "hot-pepper"          +
-         ]                         +
-     },                            +
-     {                             +
-         "pizzaName": "Margherita",+
-         "additionalToppings": [   +
-             "banana",             +
-             "hot-pepper",         +
-             "pineapple"           +
-         ]                         +
-     }                             +
- ]
-*/
-
-SELECT tjsonb_pretty(ShopData->'pizzas')
-FROM TempPizzaShops;
-/*
- "[                                +
-     {                             +
-         "pizzaName": "Salami",    +
-         "additionalToppings": [   +
-             "bacon",              +
-             "hot-pepper"          +
-         ]                         +
-     },                            +
-     {                             +
-         "pizzaName": "Margherita",+
-         "additionalToppings": [   +
-             "banana",             +
-             "hot-pepper",         +
-             "pineapple"           +
-         ]                         +
-     }                             +
- ]"@2001-01-01 00:00:00+01
-*/
-```
