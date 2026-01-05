@@ -119,7 +119,7 @@ JSON A contains JSON B, for example whether it contains a field with key `id` an
 ```sql
 SELECT ShopData @> '{"id": 778}'::jsonb
 FROM PizzaShops;
--- true
+-- t
 
 SELECT ShopData @> '{"id": 778}'::jsonb
 FROM TempPizzaShops;
@@ -131,7 +131,7 @@ JSON A contains Item B, for example, whether it contains a field `shop`.
 ```sql
 SELECT ShopData ? 'shop'
 FROM PizzaShops;
--- true
+-- t
 
 SELECT ShopData ? 'shop'
 FROM TempPizzaShops;
@@ -143,7 +143,7 @@ JSON A contains any item in B, for example, whether it contains any of the field
 ```sql
 SELECT ShopData ?| ARRAY['shop','cookies']
 FROM PizzaShops;
--- true
+-- t
 
 SELECT ShopData ?| ARRAY['shop','cookies']
 FROM TempPizzaShops;
@@ -155,7 +155,7 @@ JSON A contains all items in B, for example, whether it contains any of the fiel
 ```sql
 SELECT ShopData ?& ARRAY['shop','cookies']
 FROM PizzaShops;
--- false
+-- f
 
 SELECT ShopData ?& ARRAY['shop','cookies']
 FROM TempPizzaShops;
@@ -169,7 +169,7 @@ Does the JSON path return any item from the JSONB value, for example, whether th
 ```sql
 SELECT ShopData @? '$.pizzas[0].pizzaName ? (@ == "Salami")'
 FROM PizzaShops;
--- true
+-- t
 
 SELECT ShopData @? '$.pizzas[0].pizzaName ? (@ == "Salami")'
 FROM TempPizzaShops;
@@ -181,7 +181,7 @@ Does the JSON path return any item from the JSONB value, for example, whether th
 ```sql
 SELECT jsonb_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
 FROM PizzaShops;
--- true
+-- t
 
 SELECT tjsonb_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
 FROM TempPizzaShops;
@@ -192,7 +192,7 @@ Return the result of a JSON path predicate check for the JSON value, for example
 ```sql
 SELECT ShopData @@ '$.pizzas[0].pizzaName == "Salami"'
 FROM PizzaShops;
--- true
+-- t
 
 SELECT ShopData @@ '$.pizzas[0].pizzaName == "Salami"'
 FROM TempPizzaShops;
@@ -204,7 +204,7 @@ Does the JSON path return any item from the JSONB value, for example, whether th
 ```sql
 SELECT jsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
 FROM PizzaShops;
--- true
+-- t
 
 SELECT tjsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
 FROM TempPizzaShops;
