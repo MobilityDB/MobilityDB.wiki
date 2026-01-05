@@ -206,7 +206,7 @@ SELECT jsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
 FROM PizzaShops;
 -- true
 
-SELECT jsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
+SELECT tjsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 
