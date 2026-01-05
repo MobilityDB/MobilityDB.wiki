@@ -164,29 +164,51 @@ FROM TempPizzaShops;
 
 ## JSON Path Queries
 
-Does the JSON path return any item from the JSONB value, for example, whether the name of the second pizza is equal to `"Salami"`.
+Does the JSON path return any item from the JSONB value, for example, whether the name of the first pizza is equal to `"Salami"`.
 
 ```sql
-SELECT ShopData @? '$.pizzas[1].pizzaName == "Salami"'
+SELECT ShopData @? '$.pizzas[0].pizzaName ? (@ == "Salami")'
 FROM PizzaShops;
 -- true
 
-SELECT ShopData @? '$.pizzas[1].pizzaName == "Salami"'
+SELECT ShopData @? '$.pizzas[0].pizzaName ? (@ == "Salami")'
 FROM TempPizzaShops;
 --  t@2001-01-01 00:00:00+01
 ```
 
-Does the JSON path return any item from the JSONB value, for example, whether the name of any pizza is equal to `"Salami"`.
+Does the JSON path return any item from the JSONB value, for example, whether the name of any pizza is equal to `"Margherita"`.
 
 ```sql
-SELECT jsonb_path_exists(ShopData, '$.pizzas[*].pizzaName == "Salami"')
+SELECT jsonb_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
 FROM PizzaShops;
 -- true
 
-SELECT tjsonb_path_exists(ShopData, '$.pizzas[*].pizzaName == "Salami"')
+SELECT tjsonb_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
+Return the result of a JSON path predicate check for the JSON value, for example, whether the name of the first pizza is equal to `"Salami"`.
+
+```sql
+SELECT ShopData @@ '$.pizzas[0].pizzaName == "Salami"'
+FROM PizzaShops;
+-- true
+
+SELECT ShopData @@ '$.pizzas[0].pizzaName == "Salami"'
+FROM TempPizzaShops;
+--  t@2001-01-01 00:00:00+01
+```
+
+Does the JSON path return any item from the JSONB value, for example, whether the name of any pizza is equal to `"Margherita"`.
+
+```sql
+SELECT jsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
+FROM PizzaShops;
+-- true
+
+SELECT jsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
+FROM TempPizzaShops;
+-- t@2001-01-01 00:00:00+01
 
 Return all items returned by a JSON path from a JSONB value, for example all pizzas named `"Salami"`.
 
