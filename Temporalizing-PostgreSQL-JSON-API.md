@@ -250,10 +250,27 @@ Concat JSON A and JSON B, for example, to add a `note` field.
 ```sql
 SELECT ShopData || '{"note": "leave outside"}'
 FROM PizzaShops;
--- {"id": 778,
--- "name": "Edward Olson",
--- "note": "leave outside",
--- "shop": "Luigis Pizza",...}
+/*
+{
+  "id": 778,
+  "name": "Edward Olson",
+  "note": "leave outside",
+  "shop": "Luigis Pizza",
+  "image": null, 
+  "pizzas": [
+    {
+      "pizzaName": "Salami",
+      "additionalToppings": ["bacon", "hot-pepper"]
+    },
+    {
+      "pizzaName": "Margherita", 
+      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+    }
+  ],
+  "address": "Unit 9398 Box 2056\nDPO AP 24022", 
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
+  }
+*/
 
 SELECT ShopData || jsonb '{"note": "leave outside"}'
 FROM TempPizzaShops;
@@ -366,8 +383,17 @@ Add/modify items, for example, change the first pizza name.
 SELECT jsonb_set(ShopData->'pizzas', '{0,"pizzaName"}',
   to_jsonb('4 Stagioni'::text), false)
 FROM PizzaShops;
--- [{"pizzaName": "4 Stagioni", "additionalToppings": ["bacon", "hot-pepper"]},
--- {"pizzaName": "Margherita", "additionalToppings": ["banana", "hot-pepper", "pineapple"]}]
+/*
+[
+  {
+    "pizzaName": "4 Stagioni",
+    "additionalToppings": ["bacon", "hot-pepper"]
+  },
+  {
+    "pizzaName": "Margherita", 
+    additionalToppings": ["banana", "hot-pepper", "pineapple"]
+  }
+] */
 
 SELECT tjsonb_set(ShopData->'pizzas', '{0,"pizzaName"}',
   to_jsonb('4 Stagioni'::text), false)
@@ -437,9 +463,24 @@ SELECT jsonb_insert(ShopData, '{"phoneNumbers",0}',
   to_jsonb('12345'::text), false) as add_first_phone_number
 FROM PizzaShops;
 /*
-  {"id": 778, "name": "Edward Olson", "shop": "Luigis Pizza",...,
-   "phoneNumbers": ["12345", "(935)503-3765x4154", "(935)12345"]}
-*/
+{
+  "id": 778,
+  "name": "Edward Olson",
+  "shop": "Luigis Pizza",
+  "image": null,
+  "pizzas": [
+    {
+      "pizzaName": "Salami",
+      "additionalToppings": ["bacon", "hot-pepper"]
+    },
+    {
+      "pizzaName": "Margherita",
+      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+    }
+  ],
+  "address": "Unit 9398 Box 2056\nDPO AP 24022",
+  "phoneNumbers": ["12345", "(935)503-3765x4154", "(935)12345"]
+} */
 
 SELECT tjsonb_insert(ShopData, '{"phoneNumbers",0}',
   to_jsonb('12345'::text), false) as add_first_phone_number
@@ -461,7 +502,8 @@ FROM TempPizzaShops;
     }
   ],
   "address": "Unit 9398 Box 2056\nDPO AP 24022",
-  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}@2001-01-01 00:00:00+01 */
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
+}@2001-01-01 00:00:00+01 */
 ```
 
 ## Other Functions
@@ -488,8 +530,7 @@ FROM PizzaShops;
              "pineapple"           +
          ]                         +
      }                             +
- ]
-*/
+ ] */
 
 SELECT tjsonb_pretty(ShopData->'pizzas')
 FROM TempPizzaShops;
@@ -510,7 +551,6 @@ FROM TempPizzaShops;
              "pineapple"           +
          ]                         +
      }                             +
- ]"@2001-01-01 00:00:00+01
-*/
+ ]"@2001-01-01 00:00:00+01 */
 ```
 
