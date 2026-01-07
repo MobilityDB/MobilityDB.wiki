@@ -269,8 +269,7 @@ FROM PizzaShops;
   ],
   "address": "Unit 9398 Box 2056\nDPO AP 24022", 
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
-  }
-*/
+  } */
 
 SELECT ShopData || jsonb '{"note": "leave outside"}'
 FROM TempPizzaShops;
@@ -301,23 +300,25 @@ Remove items in A, for example, remove items `pizzas` and `id`.
 ```sql
 SELECT ShopData - ARRAY['pizzas', 'id']
 FROM PizzaShops;
--- {"name": "Edward Olson",
---  "shop": "Luigis Pizza",
---  "address": "Unit 9398 Box 2056\nDPO AP 24022",
---  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}
+/*
+{
+  "name": "Edward Olson",
+  "shop": "Luigis Pizza",
+  "image": null,
+  "address": "Unit 9398 Box 2056\nDPO AP 24022",
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
+} */
 
 SELECT ShopData - ARRAY['pizzas', 'id']
 FROM TempPizzaShops;
 /* 
-  {
-    "id": 778, 
-    "name": "Edward Olson",
-    "shop": "Luigis Pizza",
-    "image": null,
-    "address": "Unit 9398 Box 2056\nDPO AP 24022", 
-    "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
-  }@2001-01-01 00:00:00+01 
-*/
+{
+  "name": "Edward Olson",
+  "shop": "Luigis Pizza",
+  "image": null,
+  "address": "Unit 9398 Box 2056\nDPO AP 24022", 
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
+}@2001-01-01 00:00:00+01 */
 ```
 
 Remove specified path, for example, remove the field `additionalToppings` from the second pizza.
@@ -339,9 +340,9 @@ FROM PizzaShops;
        pizzaName": "Margherita"
      }
   ],
-  ...
-}
-*/
+  "address": "Unit 9398 Box 2056\nDPO AP 24022",
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
+} */
 
 SELECT ShopData #- '{pizzas, 1, additionalToppings}'
 FROM TempPizzaShops;
@@ -362,7 +363,8 @@ FROM TempPizzaShops;
     }
   ], 
   "address": "Unit 9398 Box 2056\nDPO AP 24022", 
-  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]}@2001-01-01 00:00:00+01 */
+  "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
+}@2001-01-01 00:00:00+01 */
 ```
 
 Remove item number from array, for example, remove the first phone number.
