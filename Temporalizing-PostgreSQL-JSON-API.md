@@ -95,7 +95,7 @@ SELECT ShopData->'phoneNumbers'->1
 FROM TempPizzaShops;
 -- "(935)12345"@2001-01-01 00:00:00+01
 
-SELECT ShopData->'phoneNumbers'->1
+SELECT ShopData->'phoneNumbers'->>1
 FROM TempPizzaShops;
 -- "(935)12345"@2001-01-01 00:00:00+01
 ```
