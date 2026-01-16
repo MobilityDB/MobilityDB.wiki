@@ -1,6 +1,6 @@
 # Generalizing PostgreSQL JSON API
 
-In this document we explain how we have generalized PostgreSQL JSON API in MobilityDB for the types `tjsonb` and `jsonbset` types, which represent, respectively, temporal JSONB values and sets of JSONB values. We generalized the [JSON functions and operators](https://www.postgresql.org/docs/current/functions-json.html) whose result can be represented in the MobilityDB type system. The functions that have not been temporalized deal with constructing JSONB values and with extracting items from JSONB values as a set of records. 
+In this document we explain how we have generalized PostgreSQL JSON API in MobilityDB for the types `tjsonb` and `jsonbset` types, which represent, respectively, temporal JSONB values and sets of JSONB values. We generalized the [JSON functions and operators](https://www.postgresql.org/docs/current/functions-json.html) whose result can be represented in the MobilityDB type system. The functions that have not been temporalized deal with constructing JSONB values and with extracting items from JSONB values as a set of records. Notice also that JSON functions that return `true` cannot be generalized to type `jsonbset` because the result would be of type boolean set, which is no meaningful.
 
 To illustrate this, we will use the [JSON Pizza](https://aiven.io/developer/postgresql-jsonb-cheatsheet) example from [Aiven](https://aiven.io/).
 
@@ -165,6 +165,8 @@ FROM AllPizzaShops;
 
 ## Contains Queries
 
+As stated above, these functions are not available for the type `jsonbset`.
+
 JSON A contains JSON B, for example whether it contains a field with key `id` and value `778`.
 
 ```sql
@@ -175,10 +177,6 @@ FROM PizzaShops;
 SELECT ShopData @> '{"id": 778}'::jsonb
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
-
-SELECT ShopData @> '{"id": 778}'::jsonb
-FROM AllPizzaShops;
--- TODO
 ```
 
 JSON A contains Item B, for example, whether it contains a field `shop`.
@@ -191,10 +189,6 @@ FROM PizzaShops;
 SELECT ShopData ? 'shop'
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
-
-SELECT ShopData ? 'shop'
-FROM AllPizzaShops;
--- TODO
 ```
 
 JSON A contains any item in B, for example, whether it contains any of the fields `shop` and `cookies`.
@@ -207,10 +201,6 @@ FROM PizzaShops;
 SELECT ShopData ?| ARRAY['shop','cookies']
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
-
-SELECT ShopData ?| ARRAY['shop','cookies']
-FROM AllPizzaShops;
--- TODO
 ```
 
 JSON A contains all items in B, for example, whether it contains any of the fields `shop` and `cookies`.
@@ -223,13 +213,11 @@ FROM PizzaShops;
 SELECT ShopData ?& ARRAY['shop','cookies']
 FROM TempPizzaShops;
 -- f@2001-01-01 00:00:00+01
-
-SELECT ShopData ?& ARRAY['shop','cookies']
-FROM AllPizzaShops;
--- TODO
 ```
 
 ## JSON Path Queries
+
+As stated above, the functions below derived from PostgreSQL functions that return a `boolean` are not available for the type `jsonbset`.
 
 Does the JSON path return any item from the JSONB value, for example, whether the name of the first pizza is equal to `"Salami"`.
 
@@ -241,10 +229,6 @@ FROM PizzaShops;
 SELECT ShopData @? '$.pizzas[0].pizzaName ? (@ == "Salami")'
 FROM TempPizzaShops;
 --  t@2001-01-01 00:00:00+01
-
-SELECT ShopData @? '$.pizzas[0].pizzaName ? (@ == "Salami")'
-FROM AllPizzaShops;
--- TODO
 ```
 
 Does the JSON path return any item from the JSONB value, for example, whether the name of any pizza is equal to `"Margherita"`.
@@ -257,10 +241,6 @@ FROM PizzaShops;
 SELECT tjsonb_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
-
-SELECT jsonbset_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
-FROM AllPizzaShops;
--- TODO
 ```
 Return the result of a JSON path predicate check for the JSON value, for example, whether the name of the first pizza is equal to `"Salami"`.
 
@@ -272,10 +252,6 @@ FROM PizzaShops;
 SELECT ShopData @@ '$.pizzas[0].pizzaName == "Salami"'
 FROM TempPizzaShops;
 --  t@2001-01-01 00:00:00+01
-
-SELECT ShopData @@ '$.pizzas[0].pizzaName == "Salami"'
-FROM AllPizzaShops;
--- TODO
 ```
 
 Does the JSON path return any item from the JSONB value, for example, whether the name of any pizza is equal to `"Margherita"`.
@@ -288,10 +264,6 @@ FROM PizzaShops;
 SELECT tjsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
-
-SELECT jsonbset_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
-FROM AllPizzaShops;
--- TODO
 ```
 
 Return all items returned by a JSON path from a JSONB value, for example all pizzas named `"Salami"`.
