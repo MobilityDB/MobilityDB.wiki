@@ -390,9 +390,6 @@ FROM TempPizzaShops;
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
 }@2001-01-01 00:00:00+01 */
 
-
-
-
 SELECT ShopData - ARRAY['pizzas', 'id']
 FROM AllPizzaShops;
 /* 
