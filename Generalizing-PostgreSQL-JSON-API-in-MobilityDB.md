@@ -781,8 +781,41 @@ FROM TempPizzaShops;
      }                             +
  ]"@2001-01-01 00:00:00+01 */
 
-SELECT jsonb_pretty(ShopData->'pizzas')
+SELECT jsonbset_pretty(ShopData->'pizzas')
 FROM AllPizzaShops;
--- TODO
+/*
+ {"[                                   +
+     {                                 +
+         \"pizzaName\": \"Regina\",    +
+         \"additionalToppings\": [     +
+             \"olive\",                +
+             \"red-onions\"            +
+         ]                             +
+     },                                +
+     {                                 +
+         \"pizzaName\": \"Capri\",     +
+         \"additionalToppings\": [     +
+             \"spinach\",              +
+             \"ricotta\"               +
+         ]                             +
+     }                                 +
+ ]", "[                                +
+     {                                 +
+         \"pizzaName\": \"Salami\",    +
+         \"additionalToppings\": [     +
+             \"bacon\",                +
+             \"hot-pepper\"            +
+         ]                             +
+     },                                +
+     {                                 +
+         \"pizzaName\": \"Margherita\",+
+         \"additionalToppings\": [     +
+             \"banana\",               +
+             \"hot-pepper\",           +
+             \"pineapple\"             +
+         ]                             +
+     }                                 +
+ ]"}
+*/
 ```
 
