@@ -63,7 +63,7 @@ INSERT INTO PizzaShops (ShopData) VALUES (
 DROP TABLE IF EXISTS AllPizzaShops;
 CREATE TABLE AllPizzaShops(id serial, ShopData jsonbset);
 INSERT INTO AllPizzaShops (ShopData) 
-SELECT jsonbset(array_agg(ShopData))
+SELECT set(array_agg(ShopData))
 FROM PizzaShops;
 ```
 
