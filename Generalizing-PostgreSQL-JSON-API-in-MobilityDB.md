@@ -442,7 +442,7 @@ FROM AllPizzaShops;
 }
 ```
 
-Remove specified path XXX, for example, remove the field `additionalToppings` from the second pizza.
+Remove specified path, for example, remove the field `additionalToppings` from the second pizza.
 
 ```sql
 SELECT ShopData #- '{pizzas, 1, additionalToppings}'
@@ -486,6 +486,47 @@ FROM TempPizzaShops;
   "address": "Unit 9398 Box 2056\nDPO AP 24022", 
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
 }@2001-01-01 00:00:00+01 */
+
+SELECT ShopData #- '{pizzas, 1, additionalToppings}'
+FROM AllPizzaShops;
+/*  
+{
+  "{
+    \"id\": 778, 
+    \"name\": \"Edward Olson\", 
+    \"shop\": \"Luigis Pizza\", 
+    \"image\": null, 
+    \"pizzas\": [
+      {
+        \"pizzaName\": \"Salami\", 
+        \"additionalToppings\": [\"bacon\", \"hot-pepper\"]
+      },
+      {
+        \"pizzaName\": \"Margherita\",
+        \"additionalToppings\": [\"banana\", \"hot-pepper\", \"pineapple\"]
+      }
+    ], 
+    \"address\": \"Unit 9398 Box 2056\\nDPO AP 24022\", 
+    \"phoneNumbers\": [\"(935)503-3765x4154\", \"(935)12345\"]
+  }",
+  "{
+      \"id\": 666,
+      \"name\": \"Rosalina Rossi\",
+      \"shop\": \"Super Mario Pizza\",
+      \"image\": null, 
+      \"pizzas\": [
+        {
+          \"pizzaName\": \"Regina\",
+          \"additionalToppings\": [\"olive\", \"red-onions\"]
+        },
+        {
+          \"pizzaName\": \"Capri\",
+          \"additionalToppings\": [\"spinach\", \"ricotta\"]
+        }
+      ],
+      \"address\": \"3500 NE 25th St Fort Lauderdale FL 33305-1902\", 
+      \"phoneNumbers\": [\"(935)503-123456789\", \"(935)987654\"]}"
+} */
 ```
 
 Remove item number from array, for example, remove the first phone number.
@@ -498,6 +539,10 @@ FROM PizzaShops;
 SELECT (ShopData->'phoneNumbers') - 1
 FROM TempPizzaShops;
 --  ["(935)503-3765x4154"]@2001-01-01 00:00:00+01
+
+SELECT (ShopData->'phoneNumbers') - 1
+FROM AllPizzaShops;
+-- {"[\"(935)503-3765x4154\"]", "[\"(935)503-123456789\"]"}
 ```
 
 Add/modify items, for example, change the first pizza name.
@@ -532,6 +577,34 @@ FROM TempPizzaShops;
     "additionalToppings": ["banana", "hot-pepper", "pineapple"]
   }
 ]@2001-01-01 00:00:00+01 */
+
+SELECT tjsonb_set(ShopData->'pizzas', '{0,"pizzaName"}',
+  to_jsonb('4 Stagioni'::text), false)
+FROM AllPizzaShops;
+/*
+{
+  "[
+    {
+      \"pizzaName\": \"Salami\",
+      \"additionalToppings\": [\"bacon\", \"hot-pepper\"]
+    },
+    {
+      \"pizzaName\": \"Margherita\",
+      \"additionalToppings\": [\"banana\", \"hot-pepper\", \"pineapple\"]
+    }
+  ]",
+  "[
+    {
+      \"pizzaName\": \"Regina\",
+      \"additionalToppings\": [\"olive\", \"red-onions\"]
+    },
+    {
+      \"pizzaName\": \"Capri\",
+      \"additionalToppings\": [\"spinach\", \"ricotta\"]
+    }
+  ]"
+}
+*/
 ```
 Remove fields with nulls, for example, the `image` field,.
 
@@ -577,13 +650,37 @@ FROM TempPizzaShops;
   "address": "Unit 9398 Box 2056\nDPO AP 24022",
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
 }@2001-01-01 00:00:00+01 */
+
+
+SELECT jsonbset_strip_nulls(ShopData) no_nulls
+FROM AllPizzaShops;
+/*
+{
+  "{
+    \"id\": 778,
+    \"name\": \"Edward Olson\",
+    \"shop\": \"Luigis Pizza\", 
+    \"pizzas\": ...,
+    \"address\": \"Unit 9398 Box 2056\\nDPO AP 24022\",
+    \"phoneNumbers\": [\"(935)503-3765x4154\", \"(935)12345\"]
+  }",
+  "{
+    \"id\": 666,
+    \"name\": \"Rosalina Rossi\",
+    \"shop\": \"Super Mario Pizza\",
+    \"pizzas\": ...,
+    \"address\": \"3500 NE 25th St Fort Lauderdale FL 33305-1902\",
+    \"phoneNumbers\": [\"(935)503-123456789\", \"(935)987654\"]
+  }"
+}
+*/
 ```
 
 Insert items, for example, add first phone number.
 
 ```sql
 SELECT jsonb_insert(ShopData, '{"phoneNumbers",0}',
-  to_jsonb('12345'::text), false) as add_first_phone_number
+  to_jsonb('12345'::text), false) AS add_first_phone_number
 FROM PizzaShops;
 /*
 {
@@ -591,22 +688,13 @@ FROM PizzaShops;
   "name": "Edward Olson",
   "shop": "Luigis Pizza",
   "image": null,
-  "pizzas": [
-    {
-      "pizzaName": "Salami",
-      "additionalToppings": ["bacon", "hot-pepper"]
-    },
-    {
-      "pizzaName": "Margherita",
-      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
-    }
-  ],
+  "pizzas": ...,
   "address": "Unit 9398 Box 2056\nDPO AP 24022",
   "phoneNumbers": ["12345", "(935)503-3765x4154", "(935)12345"]
 } */
 
 SELECT tjsonb_insert(ShopData, '{"phoneNumbers",0}',
-  to_jsonb('12345'::text), false) as add_first_phone_number
+  to_jsonb('12345'::text), false) AS add_first_phone_number
 FROM TempPizzaShops;
 /*
 {
@@ -614,19 +702,36 @@ FROM TempPizzaShops;
   "name": "Edward Olson",
   "shop": "Luigis Pizza", 
   "image": null, 
-  "pizzas": [
-    {
-      "pizzaName": "Salami", 
-      "additionalToppings": ["bacon", "hot-pepper"]
-    },
-    {
-      "pizzaName": "Margherita",
-      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
-    }
-  ],
+  "pizzas": ...,
   "address": "Unit 9398 Box 2056\nDPO AP 24022",
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
 }@2001-01-01 00:00:00+01 */
+
+
+SELECT jsonbset_insert(ShopData, '{"phoneNumbers",0}',
+  to_jsonb('12345'::text), false) AS add_first_phone_number
+FROM AllPizzaShops;
+/*
+{
+  "{\"id\": 778,
+    \"name\": \"Edward Olson\",
+    \"shop\": \"Luigis Pizza\",
+    \"image\": null,
+    \"pizzas\": ...,
+    \"address\": \"Unit 9398 Box 2056\\nDPO AP 24022\",
+    \"phoneNumbers\": [\"(935)503-3765x4154\", \"(935)12345\"]
+  }",
+  "{
+    \"id\": 666,
+    \"name\": \"Rosalina Rossi\",
+    \"shop\": \"Super Mario Pizza\",
+    \"image\": null,
+    \"pizzas\": ..., 
+    \"address\": \"3500 NE 25th St Fort Lauderdale FL 33305-1902\",
+    \"phoneNumbers\": [\"(935)503-123456789\", \"(935)987654\"]
+  }"
+}
+*/
 ```
 
 ## Other Functions
@@ -675,5 +780,9 @@ FROM TempPizzaShops;
          ]                         +
      }                             +
  ]"@2001-01-01 00:00:00+01 */
+
+SELECT jsonb_pretty(ShopData->'pizzas')
+FROM AllPizzaShops;
+-- TODO
 ```
 
