@@ -332,7 +332,7 @@ FROM TempPizzaShops;
 
 SELECT jsonbset_array_length(ShopData->'phoneNumbers')
 FROM AllPizzaShops;
--- TODO
+-- {2}
 ```
 
 ## Edit
