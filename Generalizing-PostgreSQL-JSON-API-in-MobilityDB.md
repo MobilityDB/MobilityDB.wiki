@@ -1,6 +1,6 @@
-# Temporalizing PostgreSQL JSON API
+# Generalizing PostgreSQL JSON API
 
-In this document we explain how we have temporalized PostgreSQL JSON API in MobilityDB. We temporalized the [JSON functions and operators](https://www.postgresql.org/docs/current/functions-json.html) whose result can be represented in the MobilityDB type system. The functions that have not been temporalized deal with constructing JSONB values and with extracting items from JSONB values as a set of records. 
+In this document we explain how we have generalized PostgreSQL JSON API in MobilityDB for the types `tjsonb` and `jsonbset` types, which represent, respectively, temporal JSONB values and sets of JSONB values. We generalized the [JSON functions and operators](https://www.postgresql.org/docs/current/functions-json.html) whose result can be represented in the MobilityDB type system. The functions that have not been temporalized deal with constructing JSONB values and with extracting items from JSONB values as a set of records. 
 
 To illustrate this, we will use the [JSON Pizza](https://aiven.io/developer/postgresql-jsonb-cheatsheet) example from [Aiven](https://aiven.io/).
 
@@ -38,9 +38,36 @@ CREATE TABLE TempPizzaShops(id serial, ShopData tjsonb);
 INSERT INTO TempPizzaShops (ShopData) 
 SELECT tjsonb(ShopData, timestamptz '2001-01-01')
 FROM PizzaShops;
+
+INSERT INTO PizzaShops (ShopData) VALUES (
+'{
+  "id": 666,
+  "shop": "Super Mario Pizza",
+  "name": "Rosalina Rossi",
+  "phoneNumbers" :
+    ["(935)503-123456789","(935)987654"],
+  "address": "3500 NE 25th St Fort Lauderdale FL 33305-1902",
+  "image": null,
+  "pizzas": [
+    {
+      "pizzaName": "Regina",
+      "additionalToppings": ["olive", "red-onions"]
+    },
+    {
+      "pizzaName": "Capri",
+      "additionalToppings": ["spinach", "ricotta"]
+    }
+  ]
+}');
+
+DROP TABLE IF EXISTS AllPizzaShops;
+CREATE TABLE AllPizzaShops(id serial, ShopData jsonbset);
+INSERT INTO AllPizzaShops (ShopData) 
+SELECT jsonbset(array_agg(ShopData))
+FROM PizzaShops;
 ```
 
-We discuss next various types of JSON operations from a type perspective. We give the queries on both the original table `PizzaShops` and the temporal table `TempPizzaShops`. 
+We discuss next various types of JSON operations from a type perspective. We give the queries on the original table `PizzaShops` and both tables `TempPizzaShops` and `AllPizzaShops`. 
 
 ## Extract Queries
 
@@ -54,6 +81,10 @@ FROM PizzaShops;
 SELECT ShopData->'id', ShopData->'name'
 FROM TempPizzaShops;
 -- 778@2001-01-01 00:00:00+01 | "Edward Olson"@2001-01-01 00:00:00+01
+
+SELECT ShopData->'id', ShopData->'name'
+FROM AllPizzaShops;
+-- {778, 666} | {"\"Rosalina Rossi\"", "\"Edward Olson\""}
 ```
 
 Extract JSON field as text
@@ -66,6 +97,10 @@ FROM PizzaShops;
 SELECT ShopData->>'id', ShopData->>'name'
 FROM TempPizzaShops;
 -- "778"@2001-01-01 00:00:00+01 | "Edward Olson"@2001-01-01 00:00:00+01
+
+SELECT ShopData->>'id', ShopData->>'name'
+FROM AllPizzaShops;
+--  {666, 778} | {"Edward Olson", "Rosalina Rossi"}
 ```
 
 Extract a JSON subpath, for example, the additional topings field from the second pizza.
@@ -78,6 +113,10 @@ FROM PizzaShops;
 SELECT ShopData #> '{pizzas, 1, additionalToppings}'
 FROM TempPizzaShops;
 -- ["banana", "hot-pepper", "pineapple"]@2001-01-01 00:00:00+01
+
+SELECT ShopData #> '{pizzas, 1, additionalToppings}'
+FROM AllPizzaShops;
+-- {"[\"banana\", \"hot-pepper\", \"pineapple\"]", "[\"spinach\", \"ricotta\"]"}
 ```
 
 Extract an item from array, for example, the second phone number
@@ -98,6 +137,14 @@ FROM TempPizzaShops;
 SELECT ShopData->'phoneNumbers'->>1
 FROM TempPizzaShops;
 -- "(935)12345"@2001-01-01 00:00:00+01
+
+SELECT ShopData->'phoneNumbers'->1
+FROM AllPizzaShops;
+--  {"\"(935)987654\"", "\"(935)12345\""}
+
+SELECT ShopData->'phoneNumbers'->>1
+FROM AllPizzaShops;
+--  {(935)12345, (935)987654}
 ```
 
 Extract path, for example, the second pizza name
@@ -110,6 +157,10 @@ FROM PizzaShops;
 SELECT tjsonb_extract_path(ShopData, ARRAY[text 'pizzas', '1', 'pizzaName'])
 FROM TempPizzaShops;
 -- "Margherita"@2001-01-01 00:00:00+01
+
+SELECT jsonbset_extract_path(ShopData, ARRAY[text 'pizzas', '1', 'pizzaName'])
+FROM AllPizzaShops;
+-- {"\"Margherita\"", "\"Capri\""}
 ```
 
 ## Contains Queries
@@ -124,6 +175,10 @@ FROM PizzaShops;
 SELECT ShopData @> '{"id": 778}'::jsonb
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
+
+SELECT ShopData @> '{"id": 778}'::jsonb
+FROM AllPizzaShops;
+-- TODO
 ```
 
 JSON A contains Item B, for example, whether it contains a field `shop`.
@@ -136,6 +191,10 @@ FROM PizzaShops;
 SELECT ShopData ? 'shop'
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
+
+SELECT ShopData ? 'shop'
+FROM AllPizzaShops;
+-- TODO
 ```
 
 JSON A contains any item in B, for example, whether it contains any of the fields `shop` and `cookies`.
@@ -148,6 +207,10 @@ FROM PizzaShops;
 SELECT ShopData ?| ARRAY['shop','cookies']
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
+
+SELECT ShopData ?| ARRAY['shop','cookies']
+FROM AllPizzaShops;
+-- TODO
 ```
 
 JSON A contains all items in B, for example, whether it contains any of the fields `shop` and `cookies`.
@@ -160,6 +223,10 @@ FROM PizzaShops;
 SELECT ShopData ?& ARRAY['shop','cookies']
 FROM TempPizzaShops;
 -- f@2001-01-01 00:00:00+01
+
+SELECT ShopData ?& ARRAY['shop','cookies']
+FROM AllPizzaShops;
+-- TODO
 ```
 
 ## JSON Path Queries
@@ -174,6 +241,10 @@ FROM PizzaShops;
 SELECT ShopData @? '$.pizzas[0].pizzaName ? (@ == "Salami")'
 FROM TempPizzaShops;
 --  t@2001-01-01 00:00:00+01
+
+SELECT ShopData @? '$.pizzas[0].pizzaName ? (@ == "Salami")'
+FROM AllPizzaShops;
+-- TODO
 ```
 
 Does the JSON path return any item from the JSONB value, for example, whether the name of any pizza is equal to `"Margherita"`.
@@ -186,6 +257,10 @@ FROM PizzaShops;
 SELECT tjsonb_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
+
+SELECT jsonbset_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
+FROM AllPizzaShops;
+-- TODO
 ```
 Return the result of a JSON path predicate check for the JSON value, for example, whether the name of the first pizza is equal to `"Salami"`.
 
@@ -197,6 +272,10 @@ FROM PizzaShops;
 SELECT ShopData @@ '$.pizzas[0].pizzaName == "Salami"'
 FROM TempPizzaShops;
 --  t@2001-01-01 00:00:00+01
+
+SELECT ShopData @@ '$.pizzas[0].pizzaName == "Salami"'
+FROM AllPizzaShops;
+-- TODO
 ```
 
 Does the JSON path return any item from the JSONB value, for example, whether the name of any pizza is equal to `"Margherita"`.
@@ -209,6 +288,11 @@ FROM PizzaShops;
 SELECT tjsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
+
+SELECT jsonbset_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
+FROM AllPizzaShops;
+-- TODO
+```
 
 Return all items returned by a JSON path from a JSONB value, for example all pizzas named `"Salami"`.
 
@@ -229,6 +313,10 @@ FROM PizzaShops;
 SELECT tjsonb_path_query_array(ShopData, jsonpath '$.pizzas[*] ? (@.pizzaName == "Salami")', jsonb '{}', true)
 FROM TempPizzaShops;
 -- [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}]@2001-01-01 00:00:00+01
+
+SELECT jsonbset_path_query_array(ShopData, jsonpath '$.pizzas[*] ? (@.pizzaName == "Salami")', jsonb '{}', true)
+FROM AllPizzaShops;
+--  {"[{\"pizzaName\": \"Salami\", \"additionalToppings\": [\"bacon\", \"hot-pepper\"]}]", []}
 ```
 
 Return array length
@@ -241,6 +329,10 @@ FROM PizzaShops;
 SELECT tjsonb_array_length(ShopData->'phoneNumbers')
 FROM TempPizzaShops;
 -- 2@2001-01-01 00:00:00+01
+
+SELECT jsonbset_array_length(ShopData->'phoneNumbers')
+FROM AllPizzaShops;
+-- TODO
 ```
 
 ## Edit
@@ -257,16 +349,7 @@ FROM PizzaShops;
   "note": "leave outside",
   "shop": "Luigis Pizza",
   "image": null, 
-  "pizzas": [
-    {
-      "pizzaName": "Salami",
-      "additionalToppings": ["bacon", "hot-pepper"]
-    },
-    {
-      "pizzaName": "Margherita", 
-      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
-    }
-  ],
+  "pizzas": ...,
   "address": "Unit 9398 Box 2056\nDPO AP 24022", 
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
   } */
@@ -280,19 +363,34 @@ FROM TempPizzaShops;
     "note": "leave outside",
     "shop": "Luigis Pizza",
     "image": null,
-    "pizzas": [
-      {
-        "pizzaName": "Salami", 
-        "additionalToppings": ["bacon", "hot-pepper"]
-      },
-      {
-        "pizzaName": "Margherita",
-        "additionalToppings": ["banana", "hot-pepper", "pineapple"]
-      }
-    ],
+    "pizzas": ...,
     "address": "Unit 9398 Box 2056\nDPO AP 24022",
     "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
   }@2001-01-01 00:00:00+01 */
+
+SELECT ShopData || jsonb '{"note": "leave outside"}'
+FROM AllPizzaShops;
+{
+  "{
+    \"id\": 778, 
+    \"name\": \"Edward Olson\", 
+    \"note\": \"leave outside\", 
+    \"shop\": \"Luigis Pizza\", \"image\": null, 
+    \"pizzas\": ..., 
+    \"address\": \"Unit 9398 Box 2056\\nDPO AP 24022\", 
+    \"phoneNumbers\": [\"(935)503-3765x4154\", \"(935)12345\"]
+  }",
+  "{
+    \"id\": 666, \"name\": \"Rosalina Rossi\", 
+    \"note\": \"leave outside\",
+    \"shop\": \"Super Mario Pizza\", 
+    \"image\": null, 
+    \"pizzas\": ..., 
+    \"address\": \"3500 NE 25th St Fort Lauderdale FL 33305-1902\", 
+    \"phoneNumbers\": [\"(935)503-123456789\", 
+    \"(935)987654\"]
+  }"
+}
 ```
 
 Remove items in A, for example, remove items `pizzas` and `id`.
@@ -319,9 +417,32 @@ FROM TempPizzaShops;
   "address": "Unit 9398 Box 2056\nDPO AP 24022", 
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
 }@2001-01-01 00:00:00+01 */
+
+
+
+
+SELECT ShopData - ARRAY['pizzas', 'id']
+FROM AllPizzaShops;
+/* 
+{
+  "{
+    \"name\": \"Rosalina Rossi\",
+    \"shop\": \"Super Mario Pizza\", 
+    \"image\": null, 
+    \"address\": \"3500 NE 25th St Fort Lauderdale FL 33305-1902\", 
+    \"phoneNumbers\": [\"(935)503-123456789\", \"(935)987654\"]
+  }",
+  "{
+    \"name\": \"Edward Olson\",
+    \"shop\": \"Luigis Pizza\", 
+    \"image\": null, 
+    \"address\": \"Unit 9398 Box 2056\\nDPO AP 24022\",
+    \"phoneNumbers\": [\"(935)503-3765x4154\", \"(935)12345\"]
+  }"
+}
 ```
 
-Remove specified path, for example, remove the field `additionalToppings` from the second pizza.
+Remove specified path XXX, for example, remove the field `additionalToppings` from the second pizza.
 
 ```sql
 SELECT ShopData #- '{pizzas, 1, additionalToppings}'
