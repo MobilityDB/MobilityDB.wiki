@@ -55,6 +55,7 @@ INSERT INTO PizzaShops (ShopData) VALUES (
     },
     {
       "pizzaName": "Capri"
+      "additionalToppings": ["spinach", "ricotta"]
     }
   ]
 }');
@@ -486,8 +487,7 @@ FROM AllPizzaShops;
           \"additionalToppings\": [\"olive\", \"red-onions\"]
         },
         {
-          \"pizzaName\": \"Capri\",
-          \"additionalToppings\": [\"spinach\", \"ricotta\"]
+          \"pizzaName\": \"Capri\"
         }
       ],
       \"address\": \"3500 NE 25th St Fort Lauderdale FL 33305-1902\", 
