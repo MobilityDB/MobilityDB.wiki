@@ -448,8 +448,7 @@ FROM TempPizzaShops;
       "additionalToppings": ["bacon", "hot-pepper"]
     },
     {
-      "pizzaName": "Margherita",
-      "additionalToppings": ["banana", "hot-pepper", "pineapple"]
+      "pizzaName": "Margherita"
     }
   ], 
   "address": "Unit 9398 Box 2056\nDPO AP 24022", 
@@ -471,8 +470,7 @@ FROM AllPizzaShops;
         \"additionalToppings\": [\"bacon\", \"hot-pepper\"]
       },
       {
-        \"pizzaName\": \"Margherita\",
-        \"additionalToppings\": [\"banana\", \"hot-pepper\", \"pineapple\"]
+        \"pizzaName\": \"Margherita\"
       }
     ], 
     \"address\": \"Unit 9398 Box 2056\\nDPO AP 24022\", 
