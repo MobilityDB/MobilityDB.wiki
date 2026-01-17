@@ -535,7 +535,7 @@ FROM TempPizzaShops;
 /*
 [
   {
-    "pizzaName": "Salami",
+    "pizzaName": "4 Stagioni",
     "additionalToppings": ["bacon", "hot-pepper"]
   },
   {
@@ -551,7 +551,7 @@ FROM AllPizzaShops;
 {
   "[
     {
-      \"pizzaName\": \"Salami\",
+      \"pizzaName\": \"4 Stagioni\",
       \"additionalToppings\": [\"bacon\", \"hot-pepper\"]
     },
     {
