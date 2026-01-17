@@ -54,8 +54,7 @@ INSERT INTO PizzaShops (ShopData) VALUES (
       "additionalToppings": ["olive", "red-onions"]
     },
     {
-      "pizzaName": "Capri",
-      "additionalToppings": ["spinach", "ricotta"]
+      "pizzaName": "Capri"
     }
   ]
 }');
