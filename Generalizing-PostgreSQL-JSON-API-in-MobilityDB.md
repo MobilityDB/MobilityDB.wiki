@@ -544,7 +544,7 @@ FROM TempPizzaShops;
   }
 ]@2001-01-01 00:00:00+01 */
 
-SELECT tjsonb_set(ShopData->'pizzas', '{0,"pizzaName"}',
+SELECT jsonbset_set(ShopData->'pizzas', '{0,"pizzaName"}',
   to_jsonb('4 Stagioni'::text), false)
 FROM AllPizzaShops;
 /*
@@ -561,7 +561,7 @@ FROM AllPizzaShops;
   ]",
   "[
     {
-      \"pizzaName\": \"Regina\",
+      \"pizzaName\": \"4 Stagioni\",
       \"additionalToppings\": [\"olive\", \"red-onions\"]
     },
     {
