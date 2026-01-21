@@ -1,6 +1,6 @@
-# Generalizing PostgreSQL JSON API
+# Generalizing PostgreSQL JSON Types
 
-In this document we explain how we have generalized PostgreSQL JSON API in MobilityDB for the types `tjsonb` and `jsonbset` types, which represent, respectively, temporal JSONB values and sets of JSONB values. We generalized the [JSON functions and operators](https://www.postgresql.org/docs/current/functions-json.html) whose result can be represented in the MobilityDB type system. The functions that have not been temporalized deal with constructing JSONB values and with extracting items from JSONB values as a set of records. Notice also that JSON functions that return `true` cannot be generalized to type `jsonbset` because the result would be of type boolean set, which is no meaningful.
+In this document, we explain how we generalized PostgreSQL [JSON functions and operators](https://www.postgresql.org/docs/current/functions-json.html) for the MobilityDB types `jsonbset` and `tjsonb`, which represent, respectively, sets of JSONB values and temporal JSONB values. We generalized those operations whose result can be represented in the MobilityDB type system. The functions that have not been generalized deal with constructing JSONB values and with extracting items from JSONB values as a set of records. Notice also that JSON functions that return `true` cannot be generalized to type `jsonbset` because the result would be of type boolean set, which is no meaningful.
 
 To illustrate this, we will use the [JSON Pizza](https://aiven.io/developer/postgresql-jsonb-cheatsheet) example from [Aiven](https://aiven.io/).
 
