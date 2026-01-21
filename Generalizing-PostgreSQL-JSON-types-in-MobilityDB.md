@@ -6,7 +6,7 @@ To illustrate this, we will use the [JSON Pizza](https://aiven.io/developer/post
 
 ## Create the tables 
 
-We start by creating two tables, the first one is the original example using the PostgreSQL `jsonb` type, and a second one using the MobilityDB `tjsonb` type. 
+We start by creating three tables, the first one is the original JSON Pizza example using the `jsonb` type, and the other ones using, respectively, the `jsonbset` and `tjsonb` types. 
 
 
 ```sql
