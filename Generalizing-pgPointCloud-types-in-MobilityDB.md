@@ -53,9 +53,9 @@ FROM   Patches GROUP BY VehicleID;
 
 ### 1. Source import — git subtree, not `find_library`
 
-The original design proposal followed the classic CMake `find_library` approach: assume the user has pgPointCloud installed system-wide, link against it. The actual implementation **git-subtree-imports pgPointCloud v1.2.5 at `pointcloud-pg/`** (pinned by `pointcloud-pg/POINTCLOUD_REVISION`) and links the resulting `libpc.a` statically.
+pgPointCloud is brought in as a **git subtree at `pointcloud-pg/`** (pinned to v1.2.5 by `pointcloud-pg/POINTCLOUD_REVISION`); MEOS links the resulting `libpc.a` statically.
 
-Why the change:
+Why this rather than the classic CMake `find_library` / system-package approach:
 
 * **Self-contained.** Mirrors how MobilityDB vendors H3 (`h3-pg/`) and how it carries `postgis/` and `postgres/` subtrees. Avoids the runtime shared-library version-skew that a system `find_library` invites.
 * **Easier upstream tracking.** A `git subtree pull` cleanly bumps to a new pgPointCloud release. A manually-curated subset would diverge as soon as upstream refactored anything.
@@ -65,17 +65,15 @@ The trade-off is that the user has to build the subtree first (no system-package
 
 ### 2. The serialize / deserialize gap — `pgsql_compat` shim
 
-The original proposal treated `pc_api.h` + `libpc.a` as sufficient (analogous to PostGIS' `liblwgeom`). In practice, **`pc_point_serialize` / `pc_patch_(de)serialize` live only in pgPointCloud's PG extension `.so`, not in `libpc.a`**.
+`pc_api.h` + `libpc.a` is *not* sufficient on its own (the PostGIS / `liblwgeom` analogy fails here): **`pc_point_serialize` / `pc_patch_(de)serialize` live only in pgPointCloud's PG extension `.so`, not in `libpc.a`**.
 
 The fix is a transitional shim at `meos/{include,src}/pointcloud/pgsql_compat.{h,c}` that vendors just those four functions verbatim from pgPointCloud's `pgsql/`. The shim is gated by a CMake `check_c_source_compiles` probe: when upstream pgPointCloud merges the lib-side move (an upstream PR to that effect is filed) and we bump the subtree, `PC_API_HAS_SERIALIZE=1` flips and the shim self-empties via `#if`. Zero call-site churn at deletion.
 
-This problem was not anticipated in the design — it surfaced the first time MEOS tried to link without the PG extension loaded.
-
 ### 3. The struct-tail padding bug
 
-`pc_point_serialize` allocates with `palloc` (not `palloc0`), leaving **uninitialized padding bytes in the varlena tail of `SERIALIZED_POINT`**. The initially-proposed byte-wise `pcpoint_cmp` / `pcpoint_hash` were therefore non-deterministic: two identical `PC_MakePoint` calls produced different bytes, and `Set` deduplication didn't work.
+`pc_point_serialize` allocates with `palloc` (not `palloc0`), leaving **uninitialized padding bytes in the varlena tail of `SERIALIZED_POINT`**. A naive byte-wise `pcpoint_cmp` / `pcpoint_hash` is therefore non-deterministic: two identical `PC_MakePoint` calls produce different bytes, and `Set` deduplication doesn't work.
 
-The fix uses a shadow struct mirroring `SERIALIZED_POINT` but with `__attribute__((packed))` to compute the *real* payload size; comparison and hashing operate on a trimmed window that excludes the trailing padding. This was non-trivial — in particular it can't be papered over by zeroing on construction (we don't own pgPointCloud's allocator path), so the comparator has to be padding-aware on every call.
+The fix uses a shadow struct mirroring `SERIALIZED_POINT` but with `__attribute__((packed))` to compute the *real* payload size; comparison and hashing operate on a trimmed window that excludes the trailing padding. This can't be papered over by zeroing on construction (we don't own pgPointCloud's allocator path), so the comparator has to be padding-aware on every call.
 
 ### 4. The `pc_set_handlers` crash — ELF dual-load
 
@@ -85,19 +83,19 @@ The fix: MobilityDB's `mobilitydb_init` calls `pc_set_handlers()` with PG's `pal
 
 ### 5. Symbol collision — renaming
 
-The original sketch named MEOS-side helpers `pcpoint_in`, `pcpoint_out`, `pcpoint_pcid` — the same names pgPointCloud uses for its own PG V1 SQL wrappers. Predictably, **ELF interposition routed the calls to the wrong implementation, with production segfaults**.
+A naive naming choice for MEOS-side helpers — `pcpoint_in`, `pcpoint_out`, `pcpoint_pcid` — collides with the names pgPointCloud itself uses for its own PG V1 SQL wrappers. Predictably, **ELF interposition routes the calls to the wrong implementation, with production segfaults**.
 
 The fix is a renaming pass: every MEOS entry point that touches pgPointCloud values is `meos_pc_*` or `pcpoint_hex_*` / `pcpoint_get_*` to make collision impossible. `nm libMobilityDB-1.4.so | grep meos_pc_` is part of the verification battery — it confirms every entry point we depend on resolves out of the linked `libpc.a`.
 
 ### 6. Schema cache — heap scan, not SPI
 
-Schema lookup needs to query `pointcloud_formats` to resolve a `pcid` → schema XML. The design proposed a straightforward SPI query. **In practice this hit subtle executor-context interaction issues in PG 17** — SPI calls inside type-input functions don't always have a usable executor frame.
+Schema lookup needs to query `pointcloud_formats` to resolve a `pcid` → schema XML. The straightforward path — an SPI query — **hits subtle executor-context interaction issues in PG 17**: SPI calls inside type-input functions don't always have a usable executor frame.
 
-We tried `SPI_connect_ext(SPI_OPT_NONATOMIC)` which works but is heavyweight and itself has edge cases on patch deserialization. The final approach is a **direct heap scan** via `table_open` + `systable_beginscan` against `pointcloud_formats`, which mirrors MobilityDB's own `opcache` lookups and bypasses SPI entirely. The cache lives in `TopMemoryContext` and is populated lazily.
+`SPI_connect_ext(SPI_OPT_NONATOMIC)` works but is heavyweight and itself has edge cases on patch deserialization. The chosen approach is a **direct heap scan** via `table_open` + `systable_beginscan` against `pointcloud_formats`, which mirrors MobilityDB's own `opcache` lookups and bypasses SPI entirely. The cache lives in `TopMemoryContext` and is populated lazily.
 
 ### 7. TPCBox + the schema-resolution hook
 
-`TPCBox` is the bounding box for `tpcpoint` / `tpcpatch` — three coordinate axes plus a time span plus a `pcid`. The original sketch had the structure right but underestimated one constraint: **MEOS has no SPI / catalog access**, yet bounding-box construction during `TInstant` insertion needs schema information (to know which dimensions are X / Y / Z).
+`TPCBox` is the bounding box for `tpcpoint` / `tpcpatch` — three coordinate axes plus a time span plus a `pcid`. One constraint deserves spelling out: **MEOS has no SPI / catalog access**, yet bounding-box construction during `TInstant` insertion needs schema information (to know which dimensions are X / Y / Z).
 
 The solution is a function-pointer hook installed by the PG extension's `mobilitydb_init`:
 
@@ -119,9 +117,9 @@ MEOS-layer code calls `meos_pc_schema_fn(pcid)` and either gets back a schema or
 
 ### 8. tpcpatch and the per-point operators
 
-The original design focused entirely on `tpcpoint` (single points). The PR adds **a full parallel `tpcpatch` type** — temporal lifting of `pcpatch`, which is by far the dominant storage form in real LiDAR workloads (a single hour of LAS data is millions of points but only thousands of patches).
+`tpcpatch` — temporal lifting of `pcpatch` — is the dominant storage form in real LiDAR workloads (a single hour of LAS data is millions of points but only thousands of patches), so the per-patch operators receive as much attention as the per-point ones.
 
-`tpcpatch` carries a *cluster* of points at every instant. The interesting operations don't operate on the patch as a whole — they operate on the points *inside* the patch, per instant. PR #818 introduces a C-side decompose primitive `pcpatch_filter_per_point` that walks every instant via pgPointCloud's in-memory API (no SQL `PC_Explode` round-trip), and four functions on top of it:
+`tpcpatch` carries a *cluster* of points at every instant. The interesting operations don't operate on the patch as a whole — they operate on the points *inside* the patch, per instant. A C-side decompose primitive `pcpatch_filter_per_point` walks every instant via pgPointCloud's in-memory API (no SQL `PC_Explode` round-trip), and four functions sit on top of it:
 
 ```sql
 -- Restrict each instant's patch to points inside a TPCBox (per-point — different
@@ -147,7 +145,7 @@ LIMIT 5;
 
 ### 9. pcpointset and pcpatchset
 
-The original proposal had no set types. The PR adds **`pcpointset` and `pcpatchset`**, fully wired into MobilityDB's set infrastructure. The same-`pcid` uniformity check is enforced in `set_make_exp` (a set is rejected at construction if its elements come from different schemas) — same constraint as `tpcpoint` / `tpcpatch`, the `pcid` is a load-bearing piece of the type identity.
+**`pcpointset` and `pcpatchset`** are fully wired into MobilityDB's set infrastructure. The same-`pcid` uniformity check is enforced in `set_make_exp` (a set is rejected at construction if its elements come from different schemas) — same constraint as `tpcpoint` / `tpcpatch`, the `pcid` is a load-bearing piece of the type identity.
 
 ```sql
 SELECT set(array_agg(P)) FROM Pings;
@@ -162,16 +160,14 @@ GiST + SP-GiST + B-tree + hash opclasses are provided for both base and temporal
 
 ### 10. PCL / PDAL integration — roadmap, not yet shipped
 
-The original conversation envisioned a four-layer stack:
+The intended four-layer stack is:
 
 * **PDAL** for ETL / I/O (`writers.pgpointcloud` lands LAS/LAZ into pgPointCloud patches; a follow-up PDAL stage could read `tpcpatch` directly).
 * **PCL** for 3D algorithms (registration, segmentation, feature extraction). PCL has no native PostgreSQL connector; the bridge is via PDAL's pgPointCloud reader feeding a `PointView` into a `pcl::PointCloud`.
 * **MobilityDB** for temporal queries (this PR's scope).
 * **PostgreSQL + pgPointCloud** for storage.
 
-PR #818 delivers the MobilityDB tier. **PDAL / PCL integration is explicitly deferred.** The original proposal's `pgsql_postgis/` subtree slot was actually *dropped* as unused — PostGIS↔pgPointCloud convenience SQL we don't consume. Native PDAL `tpcpatch` reader/writer is tracked as a follow-up.
-
-The four-layer-stack design remains valid as a roadmap; the current PR makes the database tier ready to plug in.
+PR #818 delivers the MobilityDB tier. **PDAL / PCL integration is explicitly deferred.** Native PDAL `tpcpatch` reader/writer is tracked as a follow-up. The four-layer-stack design remains valid as a roadmap; the current PR makes the database tier ready to plug in.
 
 ## Bounding-box, MF-JSON, WKB
 
@@ -198,21 +194,6 @@ SELECT asMFJSON(Traj)      FROM Trajectories LIMIT 1;
 * User must have **pgPointCloud installed** (for the runtime SQL types and the `pointcloud_formats` registry). MobilityDB does not ship pgPointCloud's PG extension itself — only the in-memory `libpc.a` it links against.
 * MobilityDB build needs `-DPOINTCLOUD=ON` (off by default). The flag triggers the `pointcloud-pg/` subtree build (`libpc.a`) and pulls the temporal point-cloud SQL into the extension script.
 * Standalone MEOS builds (`-DMEOS=ON`) link the same `libpc.a` but get the schema-resolution hook in disabled state — schema-aware code paths fall back to schemaless behaviour.
-
-## What matched the original design proposal
-
-The original conversation provided a sound and largely correct architectural blueprint. The following all proved right:
-
-* The PostGIS → pgPointCloud type analogy (`pcpoint` / `pcpatch` → `tpcpoint` / `tpcpatch`, `STBox` → `TPCBox`).
-* `meosType` catalog entries for the new types.
-* `getX`, `getY`, `getZ`, `getDim` projections returning `tfloat`.
-* `tpcpoint → tgeompoint` cast for trajectory analysis on cell centroids.
-* **STEP as the default interpolation** — for exactly the reason articulated (linear interpolation between two point-cloud measurements is ambiguous; the schema may carry dimensions like classification or return number that don't interpolate linearly).
-* Schema consistency validation (`ensure_same_pcid`).
-* `appendInstant`, `merge`, `tcount` aggregates (deliberately *not* `tsum` / `tavg` / `tmin` / `tmax` — schema-dependent, meaningless generically).
-* `CMake -DPOINTCLOUD=ON` flag.
-
-What it underestimated were the low-level integration hazards specific to embedding a PostgreSQL extension's internals into a shared library that coexists with the original extension at runtime: the serialize gap, the padding bug, the `pc_set_handlers` crash, the symbol collision, and the schema-cache SPI issue. These are the kinds of issues that only surface during actual implementation and required non-trivial engineering to resolve cleanly. They are documented in detail above so the next person to do something similar has a checklist.
 
 ## See also
 
