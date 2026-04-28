@@ -16,6 +16,7 @@ These pages explain how a base type from a PostgreSQL extension is lifted into M
 * [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB) — `jsonb` → `jsonbset` + `tjsonb`.
 * [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB) — Uber H3 cells → `h3index` + `h3indexset` + `th3index`.
 * [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB) — `pcpoint` / `pcpatch` → `pcpointset` / `pcpatchset` + `tpcpoint` / `tpcpatch`.
+* [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB) — OGC GeoPose v1.0 → `pose` + `poseset` + `tpose` (Basic conformance classes, JSON I/O landed; SLERP, frame transforms, derived scalars in flight).
 
 ## Algorithms and data structures
 
