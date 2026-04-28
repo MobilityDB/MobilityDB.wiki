@@ -158,16 +158,21 @@ FROM   (SELECT set(array_agg(P)) AS s FROM Pings) sub;
 
 GiST + SP-GiST + B-tree + hash opclasses are provided for both base and temporal types. The temporal-type opclasses index the `TPCBox`; the set opclasses delegate to the underlying pcpoint / pcpatch comparison (with the padding-aware comparator from §3).
 
-### 10. PCL / PDAL integration — roadmap, not yet shipped
+### 10. PCL / PDAL integration — roadmap
 
 The intended four-layer stack is:
 
-* **PDAL** for ETL / I/O (`writers.pgpointcloud` lands LAS/LAZ into pgPointCloud patches; a follow-up PDAL stage could read `tpcpatch` directly).
+* **PDAL** for ETL / I/O (`writers.pgpointcloud` lands LAS/LAZ into pgPointCloud patches; native `readers.tpcpatch` / `writers.tpcpatch` reach `tpcpatch` directly).
 * **PCL** for 3D algorithms (registration, segmentation, feature extraction). PCL has no native PostgreSQL connector; the bridge is via PDAL's pgPointCloud reader feeding a `PointView` into a `pcl::PointCloud`.
 * **MobilityDB** for temporal queries (this PR's scope).
 * **PostgreSQL + pgPointCloud** for storage.
 
-PR #818 delivers the MobilityDB tier. **PDAL / PCL integration is explicitly deferred.** Native PDAL `tpcpatch` reader/writer is tracked as a follow-up. The four-layer-stack design remains valid as a roadmap; the current PR makes the database tier ready to plug in.
+PR #818 delivers the MobilityDB tier. The native PDAL bridge is in `contrib/pdal/`:
+
+* **`readers.tpcpatch`** — reads any SQL query returning `(timestamp, pcpatch, pcid)` rows; emits a PDAL `PointView` with all schema dimensions plus `time_t` (microseconds since epoch). PC_NONE compression live-tested end-to-end; PC_DIMENSIONAL / PC_LAZPERF rejected with a clear error pending pgPointCloud upstream issue [#380](https://github.com/pgpointcloud/pointcloud/issues/380).
+* **`writers.tpcpatch`** — groups input points by `time_t` into per-timestamp `pcpatch` values and `INSERT`s (or `UPDATE`s) a `tpcpatch` row via MobilityDB's `tpcpatch(pcpatch, timestamptz)` / `tpcpatchSeq(ARRAY[...])` constructors. Code-complete; live roundtrip pending the build install step.
+
+PCL bridges (`tpcpatch_to_pcl` / `pcl_to_tpcpatch`) are still future work; they're a thin wrapper on top of `readers.tpcpatch` once the read path covers all three compressions.
 
 ## Bounding-box, MF-JSON, WKB
 
