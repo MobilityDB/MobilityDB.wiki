@@ -18,6 +18,12 @@ These pages explain how a base type from a PostgreSQL extension is lifted into M
 * [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB) — `pcpoint` / `pcpatch` → `pcpointset` / `pcpatchset` + `tpcpoint` / `tpcpatch`.
 * [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB) — OGC GeoPose v1.0 → `pose` + `poseset` + `tpose` (Basic conformance classes, JSON I/O landed; SLERP, frame transforms, derived scalars in flight).
 
+## Native temporal types
+
+Native MobilityDB types — design notes documenting current state and open work, not third-party-extension lifts.
+
+* [Temporal Rigid Geometries (`trgeometry`)](Temporal-Rigid-Geometries-trgeometry) — moving rigid bodies (geometry + tpose). Body-frame point sampling landed; OGC GeoPath JSON I/O, SLERP coupling, snapshot-at-time, collision-time queries in flight.
+
 ## Algorithms and data structures
 
 * [Weighted Local Outlier Factor in PostGIS](Weighted-Local-Outlier-Factor-in-PostGIS) — the LOF implementation used in `lof()`.
