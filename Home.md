@@ -1,3 +1,26 @@
-# Welcome to the MobilityDB wiki!
+# MobilityDB Wiki
 
+This wiki collects design notes and tutorials that are too long-form for the manual but useful to understand how MobilityDB's temporal and set types extend the underlying PostgreSQL / PostGIS / extension APIs.
 
+## Building and contributing
+
+* [Building MobilityDB and MEOS](Building-MobilityDB-and-MEOS) — source build instructions for both targets.
+* [MobilityDB Regression Tests](MobilityDB-Regression-Tests) — how the test fixture runs and how to add cases.
+* [Lifting a Function in MobilityDB](Lifting-a-Function-in-MobilityDB) — the canonical recipe for extending a base-type function to its temporal counterpart.
+* [Datasets](Datasets) — sample datasets used in examples and benchmarks.
+
+## Generalizing third-party types
+
+These pages explain how a base type from a PostgreSQL extension is lifted into MobilityDB's set + temporal vocabulary, with worked examples comparing the original API to its `*set` and `t*` counterparts.
+
+* [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB) — `jsonb` → `jsonbset` + `tjsonb`.
+* [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB) — Uber H3 cells → `h3index` + `h3indexset` + `th3index`.
+* [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB) — `pcpoint` / `pcpatch` → `pcpointset` / `pcpatchset` + `tpcpoint` / `tpcpatch`.
+
+## Algorithms and data structures
+
+* [Weighted Local Outlier Factor in PostGIS](Weighted-Local-Outlier-Factor-in-PostGIS) — the LOF implementation used in `lof()`.
+
+## Project
+
+* [MobilityDB Project Steering Committee](MobilityDB-Project-Steering-Committe)
