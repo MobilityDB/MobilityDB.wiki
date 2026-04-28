@@ -67,7 +67,7 @@ The trade-off is that the user has to build the subtree first (no system-package
 
 `pc_api.h` + `libpc.a` is *not* sufficient on its own (the PostGIS / `liblwgeom` analogy fails here): **`pc_point_serialize` / `pc_patch_(de)serialize` live only in pgPointCloud's PG extension `.so`, not in `libpc.a`**.
 
-The fix is a transitional shim at `meos/{include,src}/pointcloud/pgsql_compat.{h,c}` that vendors just those four functions verbatim from pgPointCloud's `pgsql/`. The shim is gated by a CMake `check_c_source_compiles` probe: when upstream pgPointCloud merges the lib-side move (an upstream PR to that effect is filed) and we bump the subtree, `PC_API_HAS_SERIALIZE=1` flips and the shim self-empties via `#if`. Zero call-site churn at deletion.
+The fix is a transitional shim at `meos/{include,src}/pointcloud/pgsql_compat.{h,c}` that vendors just those four functions verbatim from pgPointCloud's `pgsql/`. The shim is gated by a CMake `check_c_source_compiles` probe: when upstream pgPointCloud moves the (de)serialize helpers to `lib/` and we bump the subtree, `PC_API_HAS_SERIALIZE=1` flips and the shim self-empties via `#if`. Zero call-site churn at deletion. (An upstream patch to that effect is in progress.)
 
 ### 3. The struct-tail padding bug
 
