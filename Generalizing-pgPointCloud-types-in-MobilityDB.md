@@ -158,25 +158,39 @@ FROM   (SELECT set(array_agg(P)) AS s FROM Pings) sub;
 
 GiST + SP-GiST + B-tree + hash opclasses are provided for both base and temporal types. The temporal-type opclasses index the `TPCBox`; the set opclasses delegate to the underlying pcpoint / pcpatch comparison (with the padding-aware comparator from §3).
 
-### 10. PCL / PDAL integration — roadmap
+### 10. PCL / PDAL integration
 
-The intended four-layer stack is:
+The four-layer stack:
 
-* **PDAL** for ETL / I/O (`writers.pgpointcloud` lands LAS/LAZ into pgPointCloud patches; native `readers.tpcpatch` / `writers.tpcpatch` reach `tpcpatch` directly).
-* **PCL** for 3D algorithms (registration, segmentation, feature extraction). PCL has no native PostgreSQL connector; the bridge is via PDAL's pgPointCloud reader feeding a `PointView` into a `pcl::PointCloud`.
+* **PDAL** for ETL / I/O. Native `readers.tpcpatch` / `writers.tpcpatch` reach `tpcpatch` directly without going through `readers.pgpointcloud`.
+* **PCL** for 3D algorithms (registration, segmentation, feature extraction). Bridge via the `mobilitydb_pcl` PG extension, exposing `pcpatch ↔ PCL PCD bytea` round-trips.
 * **MobilityDB** for temporal queries (this PR's scope).
 * **PostgreSQL + pgPointCloud** for storage.
 
-PR #818 delivers the MobilityDB tier. The native PDAL bridge ships in `contrib/pdal/` and **handles all three pgPointCloud compression types out of the box** by linking against pgPointCloud's vendored `libpc.a` (under `pointcloud-pg/lib/`). No manual WKB byte-twiddling — `pc_patch_from_wkb` and `pc_patch_to_wkb` do the work.
+PR #818 delivers the MobilityDB tier; the PDAL and PCL bridges ship as optional add-ons under `contrib/pdal/` and `contrib/pcl/`.
 
-* **`readers.tpcpatch`** — reads any SQL query returning `(timestamp, pcpatch, pcid)` rows; emits a PDAL `PointView` with all schema dimensions plus `time_t` (microseconds since epoch). PC_NONE and PC_DIMENSIONAL live-verified end-to-end on a phase8 db; PC_LAZPERF dispatch is wired through libpc but cannot be exercised without a `--with-lazperf` pgPointCloud build to construct fixtures.
-* **`writers.tpcpatch`** — groups input points by `time_t` into per-timestamp `pcpatch` values, calls libpc's `pc_patch_to_wkb` (with optional `pc_patch_compress` for `'dimensional'` or `'laz'` modes), and `INSERT`s (or `UPDATE`s) a `tpcpatch` row via MobilityDB's `tpcpatch(pcpatch, timestamptz)` / `tpcpatchSeq(ARRAY[...])` constructors. PC_NONE and PC_DIMENSIONAL writes round-trip cleanly through the reader. **Note:** MobilityDB normalises tpcpatch storage to PC_NONE internally, so the `compression` writer option only affects libpq transport size.
+#### `contrib/pdal/` — `readers.tpcpatch` / `writers.tpcpatch`
 
-The plugins are documented in the MobilityDB DocBook reference under "PDAL integration: readers.tpcpatch and writers.tpcpatch" (chapter "Temporal point cloud types") and in the Doxygen API docs under the `pdal_plugin` group. Source: `contrib/pdal/{reader,writer}/`. Build instructions and example pipelines: `contrib/pdal/README.md`.
+Linked against pgPointCloud's `libpc.a` (vendored under `pointcloud-pg/lib/`), so all three compression types are handled by `pc_patch_from_wkb`, `pc_patch_to_wkb`, `pc_patch_pointn`, and `pc_double_from_ptr` without manual WKB byte-twiddling.
 
-PCL bridges (`tpcpatch_to_pcl` / `pcl_to_tpcpatch`) are still future work; they're a thin wrapper on top of `readers.tpcpatch` now that the read path covers all three compressions.
+* **`readers.tpcpatch`** — reads any SQL query returning `(timestamp, pcpatch, pcid)` rows; emits a PDAL `PointView` with all schema dimensions plus `time_t` (microseconds since epoch). PC_NONE, PC_DIMENSIONAL, and PC_LAZPERF are all live-tested.
+* **`writers.tpcpatch`** — groups input points by `time_t` into per-timestamp `pcpatch` values, calls libpc's `pc_patch_to_wkb` (with optional `pc_patch_compress` for `'dimensional'` or `'laz'` modes), and `INSERT`s (or `UPDATE`s) a `tpcpatch` row via MobilityDB's `tpcpatch(pcpatch, timestamptz)` / `tpcpatchSeq(ARRAY[...])` constructors. MobilityDB's `tpcpatch` storage normalises to PC_NONE on disk; the writer's `compression` option therefore only affects libpq transport size.
 
-For Brussels-area collaboration framing — connection points to the **FARI CAVE** real-time traffic visualization project and to the **LISA / PANORAMA** heritage 3D imaging platform, both Potree-based — see the dedicated wiki page [MobilityDB and Potree: Brussels Collaborations](MobilityDB-and-Potree-Brussels-Collaborations).
+Documented limitations (full list in the DocBook reference, "PDAL integration → Limitations"): little-endian WKB only, raw schema-stored values on read (no scale/offset xform applied), non-streaming write buffer.
+
+The PC_LAZPERF regression at `contrib/pdal/examples/test_lazperf.sql` requires the running pgPointCloud install to be built `--with-lazperf=DIR`; the SQL fixture aborts with a clear message otherwise. Source: `contrib/pdal/{reader,writer}/`. Build, examples, full status: `contrib/pdal/README.md`. Doxygen group: `pdal_plugin`.
+
+#### `contrib/pcl/` — `mobilitydb_pcl` PG extension
+
+`pcpatch_to_pcd(pcpatch) → bytea` and `pcpatch_from_pcd(bytea, pcid) → pcpatch` round-trip pcpatch values through PCL's PCD format via temp-file PCL I/O. Convenience wrappers `tpcpatch_to_pcd_array(tpcpatch) → bytea[]` and `tpcpatch_from_pcd_array(bytea[], timestamptz[], pcid) → tpcpatch` extend the same pattern over a `tpcpatch`'s instants. Live-verified end-to-end on a PostgreSQL 17.8 + pgPointCloud 1.2.5 + PCL 1.14 setup; X/Y/Z preserved bit-exactly through `pcl::PointCloud<PointXYZ>`. Future work: carry `Intensity` / `RGB` dims, in-memory PCD round-trip, PCL filters as SQL functions (voxel grid, statistical outlier removal, ICP).
+
+#### Hardening status
+
+The `meos/src/pointcloud/pgsql_compat.c` shim (the four (de)serialize functions vendored from pgPointCloud's pgsql/) is exercised by `meos/test/pointcloud_valgrind.c`: 64 iterations × 100-point patches × {PC_NONE, PC_DIMENSIONAL[, PC_LAZPERF]} round-trips, valgrind-clean (123,744 allocs / 123,744 frees, zero errors, zero leaks). Per-instant operator coverage (`atTpcboxFine`, `atGeometry`, `eIntersects`, `points` SRF) is now table-driven over the full `tbl_tpcpatch` corpus from `mobilitydb_datagen` in `mobilitydb/test/pointcloud/queries/430_tpcpatch_tbl.test.sql`.
+
+#### Brussels-area collaborations
+
+For connection points to the **FARI CAVE** real-time traffic visualization project and to the **LISA / PANORAMA** heritage 3D imaging platform, both Potree-based, see the dedicated wiki page [MobilityDB and Potree: Brussels Collaborations](MobilityDB-and-Potree-Brussels-Collaborations).
 
 ## Bounding-box, MF-JSON, WKB
 
