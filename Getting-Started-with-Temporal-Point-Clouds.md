@@ -1,6 +1,8 @@
 # Getting Started with Temporal Point Clouds
 
-Hands-on tutorial for working with MobilityDB's `tpcpatch` type — the temporal extension of pgPointCloud's `pcpatch`. Aimed at someone with a drone LiDAR LAS / LAZ file in hand who wants to ingest, query, filter, and re-export through Potree or PDAL.
+Hands-on tutorial for working with MobilityDB's `tpcpatch` type — the temporal extension of pgPointCloud's `pcpatch`. Aimed at someone with a drone LiDAR LAS / LAZ file (or a photogrammetry PLY / LAZ from Pix4D, RealityCapture, Metashape, OpenDroneMap) in hand who wants to ingest, query, filter, and re-export through Potree or PDAL.
+
+> **Two drone workflows, one stack.** The pipeline below describes the LiDAR path. For drone photogrammetry, swap the pcid (XYZ + Intensity → XYZ + RGB) and source format (LAS → PLY / LAZ / COPC); everything else — `tpcpatch` ingest, MobilityDB temporal query, PCL filters, Potree export — is identical. See `contrib/pdal/examples/drone_photogrammetry_ingest.{sql,json}` for the photogrammetry counterpart of step 2.
 
 The depth-first reference for the type system itself is [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB). This page is task-oriented: it walks you through the working stack end to end without explaining type internals.
 
@@ -119,6 +121,29 @@ To compose ICP into a MobilityDB pose:
 SELECT pose_make_3d(r[1], r[2], r[3], r[4], r[5], r[6], r[7], 31370)
 FROM (SELECT pcpatch_icp(...) AS r FROM ...) p;
 ```
+
+### 4a. Photogrammetry-specific use cases
+
+Once a survey is in `tpcpatch`, repeat-survey change detection becomes a one-query operation. Two drone flights over the same Brussels site, weeks apart, both ingested as separate `tpcpatch` rows:
+
+```sql
+-- Rigid alignment between this month's survey and last month's,
+-- restricted to the bridge-deck polygon. Returns the transform that
+-- best maps survey_2 onto survey_1; large translations or non-trivial
+-- rotation flags structural settlement.
+SELECT pcpatch_icp(
+  valueN(atGeometry(s1.cloud, ST_GeomFromText('POLYGON((...))', 31370)), 1),
+  valueN(atGeometry(s2.cloud, ST_GeomFromText('POLYGON((...))', 31370)), 1),
+  100, 0.5
+)
+FROM drone_photo_surveys s1, drone_photo_surveys s2
+WHERE s1.site_name = 'Pont-de-Marchovelette'
+  AND s2.site_name = 'Pont-de-Marchovelette'
+  AND s1.survey_date = '2024-03-15'
+  AND s2.survey_date = '2024-04-29';
+```
+
+For non-planar / vegetated surfaces (e.g. Bruxelles-Mobilité's road-corridor surveys with surrounding tree canopy) prefer `pcpatch_gicp` over `pcpatch_icp` — the Mahalanobis cost over per-point local covariances is markedly more robust on those scenes.
 
 ## 5. Export to Potree / FastPoints
 
