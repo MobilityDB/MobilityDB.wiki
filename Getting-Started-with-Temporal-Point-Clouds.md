@@ -1,0 +1,141 @@
+# Getting Started with Temporal Point Clouds
+
+Hands-on tutorial for working with MobilityDB's `tpcpatch` type — the temporal extension of pgPointCloud's `pcpatch`. Aimed at someone with a drone LiDAR LAS / LAZ file in hand who wants to ingest, query, filter, and re-export through Potree or PDAL.
+
+The depth-first reference for the type system itself is [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB). This page is task-oriented: it walks you through the working stack end to end without explaining type internals.
+
+## Prerequisites
+
+You need:
+
+* PostgreSQL 17.x with the `mobilitydb`, `pointcloud`, `postgis`, and `mobilitydb_datagen` extensions installed.
+* PDAL ≥ 2.6 on `PATH`.
+* Optional: PCL ≥ 1.12 if you want SQL-callable filters / registration.
+* The `pointcloud-review` MobilityDB build, plus `contrib/pdal/` and `contrib/pcl/` built and installed (see the README in each).
+
+To verify in five seconds, run the end-to-end demo:
+
+```bash
+contrib/demo/end_to_end.sh <yourdb>
+```
+
+If every step prints `PASS`, you're set up.
+
+## 1. Register a pcid that matches your sensor
+
+`tpcpatch` carries pgPointCloud `pcpatch` values; every patch is bound to a pcid that defines its dim layout (X/Y/Z, optional Intensity / Classification / Red/Green/Blue, scales, offsets, …). Inspect your LAS / LAZ file:
+
+```bash
+pdal info /path/to/drone.laz --schema | jq '.schema.dimensions[] | {name, size, type}'
+```
+
+Then register a matching pcid. A starter for the common UAV LAS-1.4 dim set is in `contrib/pdal/examples/drone_lidar_ingest.sql` — adjust the `<pc:offset>` and `<pc:scale>` to match your file. The `<pc:srid>` should be the EPSG code your scanner wrote (`pdal info --metadata` lists it).
+
+## 2. Ingest one LAS file into a `tpcpatch` row
+
+Edit `contrib/pdal/examples/drone_lidar_ingest.json` to point at your `.laz` path and your DB connection. Then:
+
+```bash
+PDAL_DRIVER_PATH=$(pwd)/contrib/pdal/build/reader:$(pwd)/contrib/pdal/build/writer \
+  pdal pipeline contrib/pdal/examples/drone_lidar_ingest.json
+```
+
+The pipeline is `readers.las → filters.assign(time_t = …) → filters.sort → writers.tpcpatch`. One LAS file produces one `tpcpatch` row in `drone_traj`. Verify:
+
+```sql
+SELECT id, numInstants(traj), numPoints(traj),
+       startTimestamp(traj), endTimestamp(traj),
+       extent(traj)
+FROM drone_traj;
+```
+
+The `extent` column is a `TPCBox` (3D bounding box + time span + pcid).
+
+## 3. Query
+
+The query surface mirrors MobilityDB's other temporal types:
+
+```sql
+-- Time-restricted slice
+SELECT numInstants(atTime(traj, tstzspan '[2024-04-29 10:00:00+00, 2024-04-29 10:00:30+00]'))
+FROM drone_traj;
+
+-- Spatial-temporal restriction (TPCBox-fine: per-point pruning)
+SELECT numPoints(atTpcboxFine(traj,
+  tpcbox_zt(149000, 168000, 0, 150000, 169000, 200,
+    tstzspan '[2024-04-29 10:00:00+00, 2024-04-29 10:01:00+00]', 500, 0)))
+FROM drone_traj;
+
+-- Polygon clip (per-point)
+SELECT atGeometry(traj, ST_GeomFromText('POLYGON((...))', 31370))
+FROM drone_traj;
+
+-- Predicate
+SELECT eIntersects(traj, ST_GeomFromText('POLYGON((...))', 31370))
+FROM drone_traj;
+
+-- Per-point SRF: emit one row per (timestamp, pcpoint) pair
+SELECT t, PC_Get(p, 'X'), PC_Get(p, 'Y'), PC_Get(p, 'Z')
+FROM drone_traj, LATERAL points(traj) AS (t timestamptz, p pcpoint)
+LIMIT 10;
+```
+
+GiST and SP-GiST indexes on `traj` accelerate spatial-temporal predicates:
+
+```sql
+CREATE INDEX drone_traj_gist ON drone_traj USING gist(traj);
+```
+
+## 4. Filter through PCL (optional)
+
+`contrib/pcl/` ships three SQL-callable PCL filters that operate per-instant. Each picks the PCL point type from the schema's dim set: `PointXYZ` for X/Y/Z, `PointXYZI` for X/Y/Z+Intensity, `PointXYZRGB` for X/Y/Z+RGB.
+
+```sql
+-- 5 cm voxel-grid down-sample one instant
+SELECT PC_NumPoints(pcpatch_voxel_grid(valueN(traj, 1), 0.05))
+FROM drone_traj;
+
+-- Drop statistical outliers (k=50, 1.0×stddev)
+SELECT PC_NumPoints(pcpatch_sor(valueN(traj, 1), 50, 1.0))
+FROM drone_traj;
+
+-- ICP between two consecutive instants
+WITH p AS (
+  SELECT pcpatch_icp(valueN(traj, 1), valueN(traj, 2)) AS r
+  FROM drone_traj
+)
+SELECT r[1] AS tx, r[2] AS ty, r[3] AS tz,
+       r[4] AS qw, r[5] AS qx, r[6] AS qy, r[7] AS qz,
+       r[8] AS fitness
+FROM p;
+```
+
+To compose ICP into a MobilityDB pose:
+
+```sql
+SELECT pose_make_3d(r[1], r[2], r[3], r[4], r[5], r[6], r[7], 31370)
+FROM (SELECT pcpatch_icp(...) AS r FROM ...) p;
+```
+
+## 5. Export to Potree / FastPoints
+
+For the FARI CAVE traffic / sliding-window case, use `contrib/pdal/examples/potree_export.json` (full architecture in [`potree_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.md)). For the LISA / PANORAMA heritage / longitudinal case, use `contrib/pdal/examples/panorama_export.json` (architecture in [`panorama_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/panorama_export.md)).
+
+Both pipelines run a SQL query that emits per-instant `(timestamp, pcpatch, pcid)` rows, decode through `readers.tpcpatch`, and emit a LAS 1.4 file ready for `PotreeConverter`:
+
+```bash
+PotreeConverter /tmp/window.las -o /var/www/potree/<scene_id> --overwrite
+```
+
+## 6. End-to-end demo
+
+`contrib/demo/end_to_end.sh` is the ground truth: a single shell script that exercises every layer (registration → ingest → query → PCL filter → ICP → PDAL export). It prints `PASS` per step and aborts on first `FAIL`. Use it both as a smoke test after a fresh build and as a recipe to copy from when wiring your own workflow.
+
+## Where to go next
+
+* `Generalizing-pgPointCloud-types-in-MobilityDB` — type system internals, why the chosen design, the `tpcbox`-vs-`stbox` decision.
+* `MobilityDB-and-Potree-Brussels-Collaborations` — connection points to FARI CAVE and LISA / PANORAMA.
+* `Design-note-stbox-vs-tpcbox` — why `tpcbox` is a separate type.
+* `contrib/pcl/test/regression.sql` — 10-case fixture covering every PCL filter on every supported dim set.
+
+If you hit something that's not covered here, the bug is in this page — please open an issue.
