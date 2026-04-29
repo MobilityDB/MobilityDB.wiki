@@ -192,6 +192,10 @@ The `meos/src/pointcloud/pgsql_compat.c` shim (the four (de)serialize functions 
 
 For connection points to the **FARI CAVE** real-time traffic visualization project and to the **LISA / PANORAMA** heritage 3D imaging platform, both Potree-based, see the dedicated wiki page [MobilityDB and Potree: Brussels Collaborations](MobilityDB-and-Potree-Brussels-Collaborations).
 
+#### Design note: keeping `tpcbox` separate from `stbox`
+
+`tpcbox` and `stbox` carry the same eight spatial+temporal numbers; only `pcid` differs. The decision to keep them separate (rather than collapsing into `stbox` + `pcid`) is documented in [Design note — should `tpcbox` collapse into `stbox + pcid`?](Design-note-stbox-vs-tpcbox), with the trade-off table and the two mitigations that ship alongside: a `tpcbox → stbox` implicit cast and `_Static_assert`s locking layout compatibility for future tooling.
+
 ## Bounding-box, MF-JSON, WKB
 
 `TPCBox` is the bbox carried by every temporal point-cloud value. Three coordinate axes plus a time span plus a `pcid`.
