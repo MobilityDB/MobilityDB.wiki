@@ -167,12 +167,14 @@ The intended four-layer stack is:
 * **MobilityDB** for temporal queries (this PR's scope).
 * **PostgreSQL + pgPointCloud** for storage.
 
-PR #818 delivers the MobilityDB tier. The native PDAL bridge is in `contrib/pdal/`:
+PR #818 delivers the MobilityDB tier. The native PDAL bridge ships in `contrib/pdal/` and **handles all three pgPointCloud compression types out of the box** by linking against pgPointCloud's vendored `libpc.a` (under `pointcloud-pg/lib/`). No manual WKB byte-twiddling — `pc_patch_from_wkb` and `pc_patch_to_wkb` do the work.
 
-* **`readers.tpcpatch`** — reads any SQL query returning `(timestamp, pcpatch, pcid)` rows; emits a PDAL `PointView` with all schema dimensions plus `time_t` (microseconds since epoch). PC_NONE compression live-tested end-to-end; PC_DIMENSIONAL / PC_LAZPERF rejected with a clear error pending pgPointCloud upstream issue [#380](https://github.com/pgpointcloud/pointcloud/issues/380).
-* **`writers.tpcpatch`** — groups input points by `time_t` into per-timestamp `pcpatch` values and `INSERT`s (or `UPDATE`s) a `tpcpatch` row via MobilityDB's `tpcpatch(pcpatch, timestamptz)` / `tpcpatchSeq(ARRAY[...])` constructors. Code-complete; live roundtrip pending the build install step.
+* **`readers.tpcpatch`** — reads any SQL query returning `(timestamp, pcpatch, pcid)` rows; emits a PDAL `PointView` with all schema dimensions plus `time_t` (microseconds since epoch). PC_NONE and PC_DIMENSIONAL live-verified end-to-end on a phase8 db; PC_LAZPERF dispatch is wired through libpc but cannot be exercised without a `--with-lazperf` pgPointCloud build to construct fixtures.
+* **`writers.tpcpatch`** — groups input points by `time_t` into per-timestamp `pcpatch` values, calls libpc's `pc_patch_to_wkb` (with optional `pc_patch_compress` for `'dimensional'` or `'laz'` modes), and `INSERT`s (or `UPDATE`s) a `tpcpatch` row via MobilityDB's `tpcpatch(pcpatch, timestamptz)` / `tpcpatchSeq(ARRAY[...])` constructors. PC_NONE and PC_DIMENSIONAL writes round-trip cleanly through the reader. **Note:** MobilityDB normalises tpcpatch storage to PC_NONE internally, so the `compression` writer option only affects libpq transport size.
 
-PCL bridges (`tpcpatch_to_pcl` / `pcl_to_tpcpatch`) are still future work; they're a thin wrapper on top of `readers.tpcpatch` once the read path covers all three compressions.
+The plugins are documented in the MobilityDB DocBook reference under "PDAL integration: readers.tpcpatch and writers.tpcpatch" (chapter "Temporal point cloud types") and in the Doxygen API docs under the `pdal_plugin` group. Source: `contrib/pdal/{reader,writer}/`. Build instructions and example pipelines: `contrib/pdal/README.md`.
+
+PCL bridges (`tpcpatch_to_pcl` / `pcl_to_tpcpatch`) are still future work; they're a thin wrapper on top of `readers.tpcpatch` now that the read path covers all three compressions.
 
 ## Bounding-box, MF-JSON, WKB
 
