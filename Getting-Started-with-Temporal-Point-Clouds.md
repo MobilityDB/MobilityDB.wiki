@@ -42,6 +42,9 @@ PDAL_DRIVER_PATH=$(pwd)/contrib/pdal/build/reader:$(pwd)/contrib/pdal/build/writ
 
 The pipeline is `readers.las → filters.assign(time_t = …) → filters.sort → writers.tpcpatch`. One LAS file produces one `tpcpatch` row in `drone_traj`. Verify:
 
+For large scans, set `"compression": "dimensional"` on `writers.tpcpatch` to shrink the SQL `INSERT` payload by roughly 3× over the wire (e.g. 1000 XYZ points: 24026 → 7616 hex chars). On-disk `tpcpatch` storage is normalised to PC_NONE either way, so this only saves PDAL ↔ Postgres transport.
+
+
 ```sql
 SELECT id, numInstants(traj), numPoints(traj),
        startTimestamp(traj), endTimestamp(traj),
