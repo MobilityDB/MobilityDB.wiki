@@ -182,7 +182,9 @@ The PC_LAZPERF regression at `contrib/pdal/examples/test_lazperf.sql` requires t
 
 #### `contrib/pcl/` — `mobilitydb_pcl` PG extension
 
-`pcpatch_to_pcd(pcpatch) → bytea` and `pcpatch_from_pcd(bytea, pcid) → pcpatch` round-trip pcpatch values through PCL's PCD format via temp-file PCL I/O. Convenience wrappers `tpcpatch_to_pcd_array(tpcpatch) → bytea[]` and `tpcpatch_from_pcd_array(bytea[], timestamptz[], pcid) → tpcpatch` extend the same pattern over a `tpcpatch`'s instants. Live-verified end-to-end on a PostgreSQL 17.8 + pgPointCloud 1.2.5 + PCL 1.14 setup; X/Y/Z preserved bit-exactly through `pcl::PointCloud<PointXYZ>`. Future work: carry `Intensity` / `RGB` dims, in-memory PCD round-trip, PCL filters as SQL functions (voxel grid, statistical outlier removal, ICP).
+`pcpatch_to_pcd(pcpatch) → bytea` and `pcpatch_from_pcd(bytea, pcid) → pcpatch` round-trip pcpatch values through PCL's PCD format. Schema-aware point-type selection: X/Y/Z-only schemas use `pcl::PointXYZ`, X/Y/Z+Intensity uses `pcl::PointXYZI`, X/Y/Z+R+G+B uses `pcl::PointXYZRGB` (RGB takes precedence when both are present). Convenience wrappers `tpcpatch_to_pcd_array(tpcpatch) → bytea[]` and `tpcpatch_from_pcd_array(bytea[], timestamptz[], pcid) → tpcpatch` extend the same pattern over a `tpcpatch`'s instants. Live-verified end-to-end on a PostgreSQL 17.8 + pgPointCloud 1.2.5 + PCL 1.14 setup; all dim values preserved bit-exactly.
+
+`pcpatch_voxel_grid(pcpatch, leaf double precision) → pcpatch` exposes PCL's `VoxelGrid` filter as a SQL function for spatial down-sampling. Live-verified — a 6-point fixture clustered at (0, 5, 10) with a 1 m leaf collapses to 3 points (one centroid per cluster). Non-spatial dims (intensity / colour) are dropped on output for now; full dim-preserving voxel filtering needs PointXYZRGB / PointXYZI overloads as a follow-up. Future PCL filters on the same shape: statistical outlier removal, ICP registration (per-instant for tpcpatch).
 
 #### Hardening status
 
