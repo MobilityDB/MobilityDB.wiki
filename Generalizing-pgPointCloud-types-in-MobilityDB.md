@@ -176,6 +176,8 @@ The plugins are documented in the MobilityDB DocBook reference under "PDAL integ
 
 PCL bridges (`tpcpatch_to_pcl` / `pcl_to_tpcpatch`) are still future work; they're a thin wrapper on top of `readers.tpcpatch` now that the read path covers all three compressions.
 
+For Brussels-area collaboration framing — connection points to the **FARI CAVE** real-time traffic visualization project and to the **LISA / PANORAMA** heritage 3D imaging platform, both Potree-based — see the dedicated wiki page [MobilityDB and Potree: Brussels Collaborations](MobilityDB-and-Potree-Brussels-Collaborations).
+
 ## Bounding-box, MF-JSON, WKB
 
 `TPCBox` is the bbox carried by every temporal point-cloud value. Three coordinate axes plus a time span plus a `pcid`.
