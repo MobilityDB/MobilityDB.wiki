@@ -122,6 +122,17 @@ SELECT pose_make_3d(r[1], r[2], r[3], r[4], r[5], r[6], r[7], 31370)
 FROM (SELECT pcpatch_icp(...) AS r FROM ...) p;
 ```
 
+### 4b. QC the ingest with `tdensity`
+
+```sql
+-- Per-instant density (points per square unit of the per-patch bbox).
+-- A sudden drop flags a patchy reconstruction or sensor dropout.
+SELECT tdensity(traj) FROM drone_traj WHERE id = 42;
+-- {120.5@2024-04-29 10:00:00+00, 118.7@2024-04-29 10:00:01+00, ...}
+```
+
+`tnpoints` and `tdensity` walk every instant of every tpcpatch row in the aggregate, so they compose with `GROUP BY` (e.g. one density tfloat per flight, one per Brussels district) and with `atGeometry` (density only inside a bridge-deck or road-corridor polygon).
+
 ### 4a. Photogrammetry-specific use cases
 
 Once a survey is in `tpcpatch`, repeat-survey change detection becomes a one-query operation. Two drone flights over the same Brussels site, weeks apart, both ingested as separate `tpcpatch` rows:

@@ -204,13 +204,12 @@ For connection points to the **FARI CAVE** real-time traffic visualization proje
 
 #### Aggregation surface
 
-The temporal-pointcloud aggregation surface covers `extent`, `tcount`, `wcount`, `merge`, `appendInstant` for both `tpcpoint` and `tpcpatch`, plus `tnpoints(tpcpatch) → tint` — a running sum of per-instant `numPoints`, distinct from `tcount(tpcpatch)` which counts *patches*. `tnpoints` answers "how many points were in the cloud at time t" and is the right primitive for ingest QC and density-over-time dashboards.
+The temporal-pointcloud aggregation surface covers `extent`, `tcount`, `wcount`, `merge`, `appendInstant` for both `tpcpoint` and `tpcpatch`, plus two `tpcpatch`-specific aggregates that walk every instant:
 
-One natural extension remains:
+* `tnpoints(tpcpatch) → tint` — running sum of per-instant `numPoints`, distinct from `tcount(tpcpatch)` which counts *patches*. Answers "how many points were in the cloud at time t".
+* `tdensity(tpcpatch) → tfloat` — per-instant `numPoints / xy-bbox-area` (each pcpatch carries the inline `PCBOUNDS` xmin/xmax/ymin/ymax, so no recomputation). 1-point or co-linear patches yield `+Infinity` for that instant; filter with `isfinite()` if needed. Worked example on a deterministic fixture: a 4-point patch in a 10×10 metre box returns 0.04 pts/m², a 9-point patch in the same box returns 0.09 pts/m². Right primitive for repeat-survey QC dashboards (Bruxelles-Mobilité corridor surveys, FARI traffic ingest).
 
-* **Density on `tpcpatch`.** A `tdensity(tpcpatch) → tfloat` returning per-instant `numPoints / bbox_area`. Each pcpatch already carries x/y stats so the bbox-area term is a libpc accessor call — no recomputation. Implementation mirrors `tnpoints`'s machinery (one transition function in `tpc_aggfuncs.c`, one SkipList combine, one SQL aggregate) with `datum_sum_double` instead of `datum_sum_int32`. Estimate ~80 LoC + one fixture; not review-blocking.
-
-A pure-SQL approximation is already available today as `tnpoints(traj) / ST_Area(extent(traj)::stbox::geometry)` for the survey-global-area variant.
+A pure-SQL `tdensity` over the survey-global bounding box (rather than per-patch) remains expressible as `tnpoints(traj) / ST_Area(extent(traj)::stbox::geometry)` when the polygon mask matters more than the per-instant local box.
 
 ## Bounding-box, MF-JSON, WKB
 
