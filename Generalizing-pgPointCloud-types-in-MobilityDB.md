@@ -202,14 +202,15 @@ For connection points to the **FARI CAVE** real-time traffic visualization proje
 
 `tpcbox` and `stbox` carry the same eight spatial+temporal numbers; only `pcid` differs. The decision to keep them separate (rather than collapsing into `stbox` + `pcid`) is documented in [Design note — should `tpcbox` collapse into `stbox + pcid`?](Design-note-stbox-vs-tpcbox), with the trade-off table and the two mitigations that ship alongside: a `tpcbox → stbox` implicit cast and `_Static_assert`s locking layout compatibility for future tooling.
 
-#### Aggregation gaps (deferred)
+#### Aggregation surface
 
-The current temporal-pointcloud aggregation surface covers `extent`, `tcount`, `wcount`, `merge`, and `appendInstant` for both `tpcpoint` and `tpcpatch`. Two natural extensions are deferred to a future PR:
+The temporal-pointcloud aggregation surface covers `extent`, `tcount`, `wcount`, `merge`, `appendInstant` for both `tpcpoint` and `tpcpatch`, plus `tnpoints(tpcpatch) → tint` — a running sum of per-instant `numPoints`, distinct from `tcount(tpcpatch)` which counts *patches*. `tnpoints` answers "how many points were in the cloud at time t" and is the right primitive for ingest QC and density-over-time dashboards.
 
-* **Point-count-over-time on `tpcpatch`.** A `tnpoints(tpcpatch) → tint` running sum of per-instant `numPoints`, distinct from `tcount(tpcpatch)` which counts *patches*. Useful for "how many points were in the cloud at time t". Implementation cost: one C transition function + combine + finalfn, mirroring `tcount`'s machinery but accumulating each patch's `numPoints` instead of unit increments.
-* **Density on `tpcpatch`.** A `tdensity(tpcpatch) → tfloat` returning the running point-density-per-unit-area. Composable from the previous item plus the bbox area, but a dedicated aggregate avoids re-computing bounds on every output instant.
+One natural extension remains:
 
-Neither is review-blocking for the current scope.
+* **Density on `tpcpatch`.** A `tdensity(tpcpatch) → tfloat` returning per-instant `numPoints / bbox_area`. Each pcpatch already carries x/y stats so the bbox-area term is a libpc accessor call — no recomputation. Implementation mirrors `tnpoints`'s machinery (one transition function in `tpc_aggfuncs.c`, one SkipList combine, one SQL aggregate) with `datum_sum_double` instead of `datum_sum_int32`. Estimate ~80 LoC + one fixture; not review-blocking.
+
+A pure-SQL approximation is already available today as `tnpoints(traj) / ST_Area(extent(traj)::stbox::geometry)` for the survey-global-area variant.
 
 ## Bounding-box, MF-JSON, WKB
 
