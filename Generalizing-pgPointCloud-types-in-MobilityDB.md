@@ -196,6 +196,15 @@ For connection points to the **FARI CAVE** real-time traffic visualization proje
 
 `tpcbox` and `stbox` carry the same eight spatial+temporal numbers; only `pcid` differs. The decision to keep them separate (rather than collapsing into `stbox` + `pcid`) is documented in [Design note — should `tpcbox` collapse into `stbox + pcid`?](Design-note-stbox-vs-tpcbox), with the trade-off table and the two mitigations that ship alongside: a `tpcbox → stbox` implicit cast and `_Static_assert`s locking layout compatibility for future tooling.
 
+#### Aggregation gaps (deferred)
+
+The current temporal-pointcloud aggregation surface covers `extent`, `tcount`, `wcount`, `merge`, and `appendInstant` for both `tpcpoint` and `tpcpatch`. Two natural extensions are deferred to a future PR:
+
+* **Point-count-over-time on `tpcpatch`.** A `tnpoints(tpcpatch) → tint` running sum of per-instant `numPoints`, distinct from `tcount(tpcpatch)` which counts *patches*. Useful for "how many points were in the cloud at time t". Implementation cost: one C transition function + combine + finalfn, mirroring `tcount`'s machinery but accumulating each patch's `numPoints` instead of unit increments.
+* **Density on `tpcpatch`.** A `tdensity(tpcpatch) → tfloat` returning the running point-density-per-unit-area. Composable from the previous item plus the bbox area, but a dedicated aggregate avoids re-computing bounds on every output instant.
+
+Neither is review-blocking for the current scope.
+
 ## Bounding-box, MF-JSON, WKB
 
 `TPCBox` is the bbox carried by every temporal point-cloud value. Three coordinate axes plus a time span plus a `pcid`.
