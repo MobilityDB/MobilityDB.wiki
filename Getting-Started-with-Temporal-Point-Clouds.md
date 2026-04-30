@@ -43,7 +43,7 @@ If every step prints `PASS`, you're set up.
 pdal info /path/to/drone.laz --schema | jq '.schema.dimensions[] | {name, size, type}'
 ```
 
-Then register a matching pcid. A starter for the common UAV LAS-1.4 dim set is in `contrib/pdal/examples/drone_lidar_ingest.sql` — adjust the `<pc:offset>` and `<pc:scale>` to match your file. The `<pc:srid>` should be the EPSG code your scanner wrote (`pdal info --metadata` lists it).
+Then register a matching pcid. A starter for the common UAV LAS-1.4 dim set is in [`contrib/pdal/examples/drone_lidar_ingest.sql`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/drone_lidar_ingest.sql) — adjust the `<pc:offset>` and `<pc:scale>` to match your file. The `<pc:srid>` should be the EPSG code your scanner wrote (`pdal info --metadata` lists it).
 
 ## 2. Ingest one LAS file into a `tpcpatch` row
 
@@ -55,7 +55,7 @@ psql -d <yourdb> -v pcid=500 -v target_table=drone_traj -v target_column=traj -f
 
 Each check prints PASS on its own line; the script aborts on the first FAIL with an actionable error message and prints the registered pcid's dim list so you can compare it against `pdal info /path/to/your.laz --schema`.
 
-Edit `contrib/pdal/examples/drone_lidar_ingest.json` to point at your `.laz` path and your DB connection. Then:
+Edit [`contrib/pdal/examples/drone_lidar_ingest.json`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/drone_lidar_ingest.json) to point at your `.laz` path and your DB connection. Then:
 
 ```bash
 PDAL_DRIVER_PATH=$(pwd)/contrib/pdal/build/reader:$(pwd)/contrib/pdal/build/writer \
@@ -191,7 +191,7 @@ PotreeConverter /tmp/window.las -o /var/www/potree/<scene_id> --overwrite
 
 ## 6. End-to-end demo
 
-`contrib/demo/end_to_end.sh` is the ground truth: a single shell script that exercises every layer (registration → ingest → query → PCL filter → ICP → PDAL export). It prints `PASS` per step and aborts on first `FAIL`. Use it both as a smoke test after a fresh build and as a recipe to copy from when wiring your own workflow.
+[`contrib/demo/end_to_end.sh`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/demo/end_to_end.sh) is the ground truth: a single shell script that exercises every layer (registration → ingest → query → PCL filter → ICP → PDAL export). It prints `PASS` per step and aborts on first `FAIL`. Use it both as a smoke test after a fresh build and as a recipe to copy from when wiring your own workflow.
 
 ## 7. Sizing and post-ingest maintenance
 
@@ -235,9 +235,9 @@ For very large tables (>10 M rows of `tpcpatch`), the `mobilitydb_index.tpcbox_f
 
 ## Where to go next
 
-* `Generalizing-pgPointCloud-types-in-MobilityDB` — type system internals, why the chosen design, the `tpcbox`-vs-`stbox` decision.
-* `MobilityDB-and-Potree-Brussels-Collaborations` — connection points to FARI CAVE and LISA / PANORAMA.
-* `Design-note-stbox-vs-tpcbox` — why `tpcbox` is a separate type.
-* `contrib/pcl/test/regression.sql` — 12-case fixture covering every PCL filter on every supported dim set, plus normal-recovery on a planar grid.
+* [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB) — type system internals, why the chosen design, the `tpcbox`-vs-`stbox` decision.
+* [MobilityDB and Potree: Brussels Collaborations](MobilityDB-and-Potree-Brussels-Collaborations) — connection points to FARI CAVE and LISA / PANORAMA.
+* [Design note — should `tpcbox` collapse into `stbox + pcid`?](Design-note-stbox-vs-tpcbox) — why `tpcbox` is a separate type.
+* [`contrib/pcl/test/regression.sql`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pcl/test/regression.sql) — 12-case fixture covering every PCL filter on every supported dim set, plus normal-recovery on a planar grid.
 
 If you hit something that's not covered here, the bug is in this page — please open an issue.

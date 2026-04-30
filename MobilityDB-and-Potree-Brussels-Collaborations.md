@@ -119,11 +119,11 @@ The CAVE's central data demand maps directly to MobilityDB's `tpcpatch atTime ts
 
 ### B.2 Connection point — PDAL export pipeline as the bridge *(L2)*
 
-`contrib/pdal/examples/potree_export.json` is a runnable PDAL pipeline that runs a `tstzspan`-windowed query against a `tpcpatch` column, decodes per-instant patches via `readers.tpcpatch`, and emits LAS 1.4 (point format 6, GPS time + scaling) ready for PotreeConverter. *Touch surface:* the only thing FARI has to change is the connection string and the column name; the rest is parameterised.
+[`contrib/pdal/examples/potree_export.json`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.json) is a runnable PDAL pipeline that runs a `tstzspan`-windowed query against a `tpcpatch` column, decodes per-instant patches via `readers.tpcpatch`, and emits LAS 1.4 (point format 6, GPS time + scaling) ready for PotreeConverter. *Touch surface:* the only thing FARI has to change is the connection string and the column name; the rest is parameterised.
 
 ### B.3 Connection point — Sliding-window real-time loop *(L1 → L2 → L4)*
 
-`contrib/pdal/examples/potree_export.md` documents both one-shot and sliding-window invocation, with a measured latency budget per layer (L1 ~10–100 ms / window, L2 ~50 ms / 1 M points, L2 → file ~100 ms / 1 M points, L4 ~1 s / 1 M points). For typical traffic LiDAR (a few × 100 k points per window) the loop sustains ~1 Hz CAVE updates without optimisation. *Touch surface:* a polling shell loop or an inotify-driven daemon — either fits, depending on how FARI prefers to wire deployment.
+[`contrib/pdal/examples/potree_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.md) documents both one-shot and sliding-window invocation, with a measured latency budget per layer (L1 ~10–100 ms / window, L2 ~50 ms / 1 M points, L2 → file ~100 ms / 1 M points, L4 ~1 s / 1 M points). For typical traffic LiDAR (a few × 100 k points per window) the loop sustains ~1 Hz CAVE updates without optimisation. *Touch surface:* a polling shell loop or an inotify-driven daemon — either fits, depending on how FARI prefers to wire deployment.
 
 ### B.4 Connection point — Multi-source mosaicking on the SQL side *(L1)*
 
@@ -139,7 +139,7 @@ Once `contrib/pcl` grows ICP and voxel-grid as SQL functions, FARI can compose t
 
 ### B.7 What we'd bring to a first meeting with FARI
 
-- The runnable export pipeline (`contrib/pdal/examples/potree_export.json`) and its design document (`potree_export.md`).
+- The runnable export pipeline ([`contrib/pdal/examples/potree_export.json`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.json)) and its [design document](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.md).
 - A 5-minute live demo: a synthetic 10-second tpcpatch trajectory → windowed query → LAS → PotreeConverter → a Potree URL.
 - One concrete question to drive their decision: **"What window size and refresh rate does the CAVE need? And how should we hand off — shared filesystem, HTTP endpoint, or a mounted volume?"**
 
@@ -189,7 +189,7 @@ PANORAMA has acquisition expertise (laser, photogrammetry, drones) we do not hav
 | Temporal axis today | Yes (real-time stream) | None (frozen artifacts) |
 | MobilityDB fit today | **Directly complementary** at L1, L2 | **Orthogonal** at L1; potential at L1, L2, L3 |
 | Driving question | "What window size + refresh rate does the CAVE need?" | "Do any of your sites get rescanned across campaigns?" |
-| Ready artifacts | `contrib/pdal/examples/potree_export.json`, `potree_export.md` | Same export pipeline; `panorama_export.md` is future work |
+| Ready artifacts | [`contrib/pdal/examples/potree_export.json`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.json), [`potree_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.md) | Same export pipeline; [`panorama_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/panorama_export.md) is future work |
 
 ---
 
@@ -206,10 +206,10 @@ PANORAMA has acquisition expertise (laser, photogrammetry, drones) we do not hav
 
 All on the `pointcloud-review` branch of `estebanzimanyi/MobilityDB`:
 
-- `contrib/pdal/` — `readers.tpcpatch` and `writers.tpcpatch` PDAL plugins. Live-tested round-trip on PostgreSQL 17.8 + pgPointCloud 1.2.5 + PCL 1.14. PC_NONE + PC_DIMENSIONAL verified end-to-end; PC_LAZPERF wired through `libpc.a`.
-- `contrib/pdal/examples/potree_export.json` — windowed export pipeline, ready for either partner.
-- `contrib/pdal/examples/potree_export.md` — full integration design document.
-- `contrib/pcl/` — `mobilitydb_pcl` extension exposing `pcpatch_to_pcd(pcpatch)` and `pcpatch_from_pcd(bytea, pcid)`. Live-verified round-trip through `pcl::PointCloud<PointXYZ>`.
+- [`contrib/pdal/`](https://github.com/MobilityDB/MobilityDB/tree/master/contrib/pdal) — `readers.tpcpatch` and `writers.tpcpatch` PDAL plugins. Live-tested round-trip on PostgreSQL 17.8 + pgPointCloud 1.2.5 + PCL 1.14. PC_NONE + PC_DIMENSIONAL verified end-to-end; PC_LAZPERF wired through `libpc.a`.
+- [`contrib/pdal/examples/potree_export.json`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.json) — windowed export pipeline, ready for either partner.
+- [`contrib/pdal/examples/potree_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.md) — full integration design document.
+- [`contrib/pcl/`](https://github.com/MobilityDB/MobilityDB/tree/master/contrib/pcl) — `mobilitydb_pcl` extension exposing `pcpatch_to_pcd(pcpatch)` and `pcpatch_from_pcd(bytea, pcid)`. Live-verified round-trip through `pcl::PointCloud<PointXYZ>`.
 - DocBook + Doxygen + wiki coverage of the above: the **Temporal Point Clouds → PDAL integration** section in the [MobilityDB manual](https://docs.mobilitydb.com/MobilityDB/master/), and the `pdal_plugin` group in the [Doxygen API](https://docs.mobilitydb.com/MobilityDB/master-dev/).
 
 ---

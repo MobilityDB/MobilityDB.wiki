@@ -45,7 +45,7 @@ The bounding box for both temporal types is **`TPCBox`**: 3D + time bbox plus a 
 
 ### What is a `pcid`?
 
-A pcid is a **schema id** — an integer that identifies the dim layout of every `pcpoint` / `pcpatch` value. It plays the same role for point clouds that **SRID** plays for geometry: it pins the value to a known interpretation (which dims are X / Y / Z / Intensity / RGB / …, in what byte order, with what scale and offset). Schemas are registered in the `pointcloud_formats` table; see `contrib/pdal/examples/drone_lidar_ingest.sql` and `drone_photogrammetry_ingest.sql` for ready-to-edit templates.
+A pcid is a **schema id** — an integer that identifies the dim layout of every `pcpoint` / `pcpatch` value. It plays the same role for point clouds that **SRID** plays for geometry: it pins the value to a known interpretation (which dims are X / Y / Z / Intensity / RGB / …, in what byte order, with what scale and offset). Schemas are registered in the `pointcloud_formats` table; see [`contrib/pdal/examples/drone_lidar_ingest.sql`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/drone_lidar_ingest.sql) and [`drone_photogrammetry_ingest.sql`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/drone_photogrammetry_ingest.sql) for ready-to-edit templates.
 
 A `tpcpatch` whose pcid is 500 (the LiDAR template) carries different dims from one whose pcid is 700 (the photogrammetry template). Mixing pcids in a single `tpcpatch` is rejected at construction.
 
