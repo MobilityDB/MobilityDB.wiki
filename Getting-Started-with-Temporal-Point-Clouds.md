@@ -190,11 +190,51 @@ PotreeConverter /tmp/window.las -o /var/www/potree/<scene_id> --overwrite
 
 `contrib/demo/end_to_end.sh` is the ground truth: a single shell script that exercises every layer (registration → ingest → query → PCL filter → ICP → PDAL export). It prints `PASS` per step and aborts on first `FAIL`. Use it both as a smoke test after a fresh build and as a recipe to copy from when wiring your own workflow.
 
+## 7. Sizing and post-ingest maintenance
+
+After a multi-million-point ingest, two operational questions matter:
+
+### How big will `drone_traj` get?
+
+Per-point on-disk footprint depends on the pcid's dim list. For the LiDAR template (pcid 500 — XYZ int32 + Intensity uint16 + Classification uint8): **15 bytes per point + alignment**, i.e. ~16 B/pt of point data. Per-pcpatch overhead is ~100 bytes (SERIALIZED_PATCH header + per-dim stats). Per-instant `tpcpatch` wrapper is another ~32 bytes.
+
+The dominant term depends on how many points per timestamp. **Microsecond-unique GpsTime** (the LAS default) gives 1 point per instant — at that ratio the ~130 B/instant overhead dwarfs the 16 B point data. **Bucket time** with `filters.assign 'time_t = (GpsTime / 0.1)::bigint * 100000'` (100 ms buckets) before `writers.tpcpatch` and the overhead drops by ~10000×; a 100 ms bucket holds ~10000 points at typical UAV scan rates so per-instant overhead becomes ~13 ppb.
+
+Quick formula for a survey of `N_pts` points with `B` average points per bucket:
+
+| Component | Bytes |
+|---|---|
+| Point data (LiDAR pcid) | `16 × N_pts` |
+| Pcpatch overhead | `~100 × (N_pts / B)` |
+| Tpcpatch instant wrapper | `~32 × (N_pts / B)` |
+
+Inspect actual table size:
+
+```sql
+SELECT pg_size_pretty(pg_total_relation_size('drone_traj'));
+SELECT id, numInstants(traj), numPoints(traj),
+       pg_size_pretty(pg_column_size(traj)::bigint) AS row_size
+FROM drone_traj ORDER BY id;
+```
+
+For a 100M-point flight bucketed to 100 ms (~10000 pts/instant): point data ≈ 1.6 GB, instant overhead ≈ 1.3 MB. Without bucketing the same flight balloons by 100 GB+ of overhead alone.
+
+### Maintenance after ingest
+
+```sql
+VACUUM ANALYZE drone_traj;
+CREATE INDEX IF NOT EXISTS drone_traj_gist ON drone_traj USING gist(traj);
+```
+
+`ANALYZE` is what teaches the planner the row-count and tpcbox distribution so spatial-temporal predicates pick the GiST scan over a sequential scan. Run it after every bulk ingest. The GiST index is recommended for any table with >100 rows that you intend to query by polygon clip or time window.
+
+For very large tables (>10 M rows of `tpcpatch`), the `mobilitydb_index.tpcbox_fanout` GUC tunes the GiST page-fill factor — leave at default unless profiling shows a hot spot.
+
 ## Where to go next
 
 * `Generalizing-pgPointCloud-types-in-MobilityDB` — type system internals, why the chosen design, the `tpcbox`-vs-`stbox` decision.
 * `MobilityDB-and-Potree-Brussels-Collaborations` — connection points to FARI CAVE and LISA / PANORAMA.
 * `Design-note-stbox-vs-tpcbox` — why `tpcbox` is a separate type.
-* `contrib/pcl/test/regression.sql` — 10-case fixture covering every PCL filter on every supported dim set.
+* `contrib/pcl/test/regression.sql` — 12-case fixture covering every PCL filter on every supported dim set, plus normal-recovery on a planar grid.
 
 If you hit something that's not covered here, the bug is in this page — please open an issue.
