@@ -178,7 +178,10 @@ For non-planar / vegetated surfaces (e.g. road-corridor surveys with surrounding
 
 ## 5. Export to Potree / FastPoints
 
-For the FARI CAVE traffic / sliding-window case, use `contrib/pdal/examples/potree_export.json` (full architecture in [`potree_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.md)). For the LISA / PANORAMA heritage / longitudinal case, use `contrib/pdal/examples/panorama_export.json` (architecture in [`panorama_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/panorama_export.md)).
+Two export templates ship side-by-side:
+
+- **Real-time sliding-window** — for digital-twin / immersive-rendering use cases that visualize the most recent `[t-W, t]` of incoming data. Use [`contrib/pdal/examples/potree_export.json`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.json) (architecture in [`potree_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/potree_export.md)).
+- **Longitudinal / heritage** — for repeat-survey heritage or archaeology workflows that publish one static [Potree](https://potree.org/) site per scan campaign. Use [`contrib/pdal/examples/panorama_export.json`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/panorama_export.json) (architecture in [`panorama_export.md`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/panorama_export.md)).
 
 Both pipelines run a SQL query that emits per-instant `(timestamp, pcpatch, pcid)` rows, decode through `readers.tpcpatch`, and emit a LAS 1.4 file ready for `PotreeConverter`:
 

@@ -194,10 +194,6 @@ The repeat-survey use case (heritage facade settlement, road-corridor change det
 
 A first-flight pre-check script lives at [`contrib/pdal/examples/preflight.sql`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/preflight.sql) — run it before a real ingest to validate extension prerequisites, pcid registration, target table, and index presence.
 
-## Brussels-area collaborations
-
-For connection points to the **FARI CAVE** real-time traffic visualization project and to the **LISA / PANORAMA** heritage 3D imaging platform, both Potree-based, see [MobilityDB and Potree: Brussels Collaborations](MobilityDB-and-Potree-Brussels-Collaborations).
-
 ## Binary representation and portability
 
 `asBinary` / `tpcpointFromBinary` / `tpcpatchFromBinary` — and likewise `asMFJSON` — embed the schema XML inline so a `tpcpoint` / `tpcpatch` blob is portable across PostgreSQL clusters that don't share a `pointcloud_formats` registry. Round-tripping through WKB does not depend on the source cluster's `pcid`.
