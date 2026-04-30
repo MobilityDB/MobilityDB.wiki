@@ -210,7 +210,7 @@ All on the `pointcloud-review` branch of `estebanzimanyi/MobilityDB`:
 - `contrib/pdal/examples/potree_export.json` — windowed export pipeline, ready for either partner.
 - `contrib/pdal/examples/potree_export.md` — full integration design document.
 - `contrib/pcl/` — `mobilitydb_pcl` extension exposing `pcpatch_to_pcd(pcpatch)` and `pcpatch_from_pcd(bytea, pcid)`. Live-verified round-trip through `pcl::PointCloud<PointXYZ>`.
-- DocBook + Doxygen + wiki coverage of the above; see `doc/temporal_pointcloud.xml` § "PDAL integration", and the `pdal_plugin` Doxygen group.
+- DocBook + Doxygen + wiki coverage of the above: the **Temporal Point Clouds → PDAL integration** section in the [MobilityDB manual](https://docs.mobilitydb.com/MobilityDB/master/), and the `pdal_plugin` group in the [Doxygen API](https://docs.mobilitydb.com/MobilityDB/master-dev/).
 
 ---
 

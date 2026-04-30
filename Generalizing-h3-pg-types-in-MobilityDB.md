@@ -251,6 +251,6 @@ SELECT ((th3index '8a2a1072b59ffff@2026-01-01 08:00')::tbigint)::th3index
 
 ## See also
 
-* The full H3 cell index reference is in `doc/temporal_h3_index.xml` (chapter "Temporal H3 Cell Indices") of the manual.
+* Full reference: the **Temporal H3 Cell Indices** chapter of the [MobilityDB manual](https://docs.mobilitydb.com/MobilityDB/master/). API reference: the [Doxygen index](https://docs.mobilitydb.com/MobilityDB/master-dev/).
 * h3-pg's API reference: <https://github.com/zachasme/h3-pg/blob/master/docs/api.md>.
 * The companion JSON-types page: [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB).

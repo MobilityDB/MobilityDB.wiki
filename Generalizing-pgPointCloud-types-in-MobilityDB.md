@@ -212,7 +212,7 @@ Users:
 
 - [Getting Started with Temporal Point Clouds](Getting-Started-with-Temporal-Point-Clouds) — hands-on tutorial: drone `.laz` → `tpcpatch` → query → PCL filter → Potree export.
 - [MobilityDB and Potree: Brussels Collaborations](MobilityDB-and-Potree-Brussels-Collaborations) — connection points to FARI CAVE and LISA / PANORAMA.
-- The full reference is in `doc/temporal_pointcloud.xml` of the manual.
+- Full reference: the **Temporal Point Clouds** chapter of the [MobilityDB manual](https://docs.mobilitydb.com/MobilityDB/master/) (drill into the chapter list from the index). API reference: the [Doxygen index](https://docs.mobilitydb.com/MobilityDB/master-dev/), groups `mobilitydb_pointcloud_*`.
 - pgPointCloud upstream documentation: <https://pgpointcloud.github.io/pointcloud/>.
 - Companion design pages: [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB), [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB).
 
@@ -289,7 +289,14 @@ _PG_init(void)
 }
 ```
 
-MEOS-layer code calls `meos_pc_schema_fn(pcid)` and either gets back a schema or `NULL` (in which case it can fail gracefully or fall back to a less-rich path). Standalone MEOS callers (no PG context) never install the hook; they just don't get the schema-aware code paths. Clean separation of concerns and zero coupling between MEOS and PG catalogs.
+MEOS-layer code calls `meos_pc_schema_fn(pcid)` and either gets back a schema or `NULL`. Clean separation of concerns and zero coupling between MEOS and PG catalogs.
+
+The full pgPointCloud addition is **equally available in standalone MEOS and in the PG extension** — only the *source* of the pcid → schema mapping differs. Standalone MEOS programs reach the same schema-aware code paths by either:
+
+- installing their own `meos_pc_schema_fn` that knows where to find the schema (a libpq query against a remote PostgreSQL, a static file, an in-memory registry built up at startup), or
+- pre-populating the cache directly via `meos_pc_schema_register(pcid, PCSCHEMA*)` / `meos_pc_schema_register_xml(pcid, schema, xml)` — both exposed in `meos_pointcloud.h`.
+
+Working standalone-MEOS examples ship under [`meos/examples/`](https://github.com/MobilityDB/MobilityDB/tree/master/meos/examples): `tpc_wkb_roundtrip.c` exercises the WKB serialization paths and `tpcbox_rtree.c` builds a TPCBox-keyed R-tree against a local schema cache. Both compile against `-DMEOS=ON` builds and run without any PostgreSQL backend.
 
 ### 8. Hardening
 
