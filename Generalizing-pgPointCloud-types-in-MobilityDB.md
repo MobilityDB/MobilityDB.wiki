@@ -16,7 +16,7 @@ A drone scanner emits ~100 000 points per second. Storing each as its own `tgeom
 
 A **point cloud** is a set of (X, Y, Z) measurements with optional attributes per point — Intensity (laser return strength), GpsTime, Classification (ground / building / vegetation), Red/Green/Blue. Drone scanners produce them in the millions per minute.
 
-Two file formats matter for Brussels-Mobilité workflows:
+Two file formats matter for typical drone-survey workflows:
 
 - **LAS / LAZ** — what UAV laser scanners emit directly. Compact binary with a fixed dim layout.
 - **PLY / COPC** — what photogrammetry tools (Pix4D, RealityCapture, Metashape, OpenDroneMap) emit after Structure-from-Motion / Multi-View Stereo. Same XYZ + color, different container.
@@ -190,7 +190,7 @@ Two ingest templates ship side-by-side. Everything past `writers.tpcpatch` (GiST
 | **Drone LiDAR** (UAV laser scanner) | `drone_lidar_ingest.sql` — pcid 500, X/Y/Z + Intensity + Classification (WGS84 1e-7 deg X/Y, 1 mm Z, ASPRS codes) | `.las` / `.laz` from the scanner toolchain | `drone_lidar_ingest.json` — `readers.las` → `filters.assign` (`time_t` from `GpsTime`) → `filters.sort` → `writers.tpcpatch` |
 | **Drone photogrammetry** (Pix4D, RealityCapture, Metashape, OpenDroneMap) | `drone_photogrammetry_ingest.sql` — pcid 700, X/Y/Z + R/G/B (Lambert-72 EPSG:31370 mm-scale + uint16 RGB) | `.las` / `.laz` / `.copc` / `.ply` from the SfM/MVS export | `drone_photogrammetry_ingest.json` |
 
-The repeat-survey use case (heritage facade settlement, road-corridor change detection over time) reduces to a one-query `pcpatch_icp` or `pcpatch_gicp` between two surveys clipped to a polygon mask. GICP is the right default for the vegetated / non-planar Bruxelles-Mobilité corridor scans.
+The repeat-survey use case (heritage facade settlement, road-corridor change detection over time) reduces to a one-query `pcpatch_icp` or `pcpatch_gicp` between two surveys clipped to a polygon mask. GICP is the right default for vegetated or otherwise non-planar corridor scans.
 
 A first-flight pre-check script lives at [`contrib/pdal/examples/preflight.sql`](https://github.com/MobilityDB/MobilityDB/blob/master/contrib/pdal/examples/preflight.sql) — run it before a real ingest to validate extension prerequisites, pcid registration, target table, and index presence.
 
