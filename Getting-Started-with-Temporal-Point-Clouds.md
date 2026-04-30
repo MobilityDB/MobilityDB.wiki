@@ -47,6 +47,14 @@ Then register a matching pcid. A starter for the common UAV LAS-1.4 dim set is i
 
 ## 2. Ingest one LAS file into a `tpcpatch` row
 
+Before kicking off the real ingest, run the pre-flight script — it catches the common first-flight failure modes (missing extension, missing pcid, wrong column type, etc.) in under a second:
+
+```bash
+psql -d <yourdb> -v pcid=500 -v target_table=drone_traj -v target_column=traj -f contrib/pdal/examples/preflight.sql
+```
+
+Each check prints PASS on its own line; the script aborts on the first FAIL with an actionable error message and prints the registered pcid's dim list so you can compare it against `pdal info /path/to/your.laz --schema`.
+
 Edit `contrib/pdal/examples/drone_lidar_ingest.json` to point at your `.laz` path and your DB connection. Then:
 
 ```bash
