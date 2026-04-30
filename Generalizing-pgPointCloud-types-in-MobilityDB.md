@@ -18,15 +18,15 @@ A **point cloud** is a set of (X, Y, Z) measurements with optional attributes pe
 
 Two file formats matter for typical drone-survey workflows:
 
-- **LAS / LAZ** — what UAV laser scanners emit directly. Compact binary with a fixed dim layout.
-- **PLY / COPC** — what photogrammetry tools (Pix4D, RealityCapture, Metashape, OpenDroneMap) emit after Structure-from-Motion / Multi-View Stereo. Same XYZ + color, different container.
+- [**LAS**](https://www.ogc.org/standards/las) / [**LAZ**](https://laszip.org/) — what UAV laser scanners emit directly. Compact binary with a fixed dim layout.
+- [**PLY**](https://en.wikipedia.org/wiki/PLY_(file_format)) / [**COPC**](https://copc.io/) — what photogrammetry tools ([Pix4D](https://www.pix4d.com/), [RealityCapture](https://www.capturingreality.com/), [Metashape](https://www.agisoft.com/), [OpenDroneMap](https://opendronemap.org/)) emit after [Structure-from-Motion / Multi-View Stereo](https://en.wikipedia.org/wiki/Structure_from_motion). Same XYZ + color, different container.
 
-[**pgPointCloud**](https://pgpointcloud.github.io/pointcloud/) is the PostgreSQL extension that stores point clouds as native types. **MobilityDB lifts those types into the temporal world** the same way it lifts PostGIS geometries into `tgeompoint`.
+[**pgPointCloud**](https://pgpointcloud.github.io/pointcloud/) is the PostgreSQL extension that stores point clouds as native types. **MobilityDB lifts those types into the temporal world** the same way it lifts [PostGIS](https://postgis.net/) geometries into `tgeompoint`.
 
-Two ecosystem libraries also matter, both bridged by this PR:
+Two ecosystem libraries also matter, both bridged by MobilityDB's `contrib/` add-ons described later on this page:
 
-- **PDAL** is the GDAL of point clouds: an ETL framework with `readers.las`, `writers.las`, `filters.assign`, etc.
-- **PCL** (Point Cloud Library) is the OpenCV of point clouds: 3D algorithms — registration, segmentation, normal estimation.
+- [**PDAL**](https://pdal.io/) (Point Data Abstraction Library) — a point-cloud ETL framework. Pipelines are described as JSON: a `reader` (e.g. `readers.las` to open a LAS file) feeds zero or more `filters` (e.g. `filters.assign` to derive a new dim), feeds a `writer` (e.g. `writers.las`, `writers.text`, or `writers.tpcpatch`). MobilityDB ships native `readers.tpcpatch` / `writers.tpcpatch` PDAL plugins under `contrib/pdal/`.
+- [**PCL**](https://pointclouds.org/) (Point Cloud Library) — a C++ library of 3D-geometry algorithms. The ones relevant to MobilityDB: **registration** (compute the rigid transform that best aligns two overlapping point clouds — used for repeat-survey change detection), **filtering** (down-sampling via a regular voxel grid; statistical-outlier removal), **feature extraction** (per-point surface normals + curvature, the input to Poisson mesh reconstruction and shading). MobilityDB ships SQL bindings to those algorithms under `contrib/pcl/` as the optional `mobilitydb_pcl` extension.
 
 ## The mapping you already know
 
@@ -77,7 +77,7 @@ FROM   Patches GROUP BY VehicleID;
 
 Reading this top-to-bottom: 100 individual `pcpoint` measurements (one every 100 ms) → grouped by second into `pcpatch` clusters → lifted into one `tpcpatch` per vehicle. The shape of the lift is exactly the same as moving from `geometry(Point)` to `tgeompointSeq(array_agg(...))`.
 
-For a tutorial that walks from a real drone `.laz` file through to a Potree export, see [Getting Started with Temporal Point Clouds](Getting-Started-with-Temporal-Point-Clouds).
+For a tutorial that walks from a real drone `.laz` file through to a [Potree](https://potree.org/) export, see [Getting Started with Temporal Point Clouds](Getting-Started-with-Temporal-Point-Clouds).
 
 ## Bounding box and indexing
 
@@ -188,7 +188,7 @@ Two ingest templates ship side-by-side. Everything past `writers.tpcpatch` (GiST
 | Workflow | pcid template | Source | Pipeline |
 |---|---|---|---|
 | **Drone LiDAR** (UAV laser scanner) | `drone_lidar_ingest.sql` — pcid 500, X/Y/Z + Intensity + Classification (WGS84 1e-7 deg X/Y, 1 mm Z, ASPRS codes) | `.las` / `.laz` from the scanner toolchain | `drone_lidar_ingest.json` — `readers.las` → `filters.assign` (`time_t` from `GpsTime`) → `filters.sort` → `writers.tpcpatch` |
-| **Drone photogrammetry** (Pix4D, RealityCapture, Metashape, OpenDroneMap) | `drone_photogrammetry_ingest.sql` — pcid 700, X/Y/Z + R/G/B (Lambert-72 EPSG:31370 mm-scale + uint16 RGB) | `.las` / `.laz` / `.copc` / `.ply` from the SfM/MVS export | `drone_photogrammetry_ingest.json` |
+| **Drone photogrammetry** (Pix4D, RealityCapture, Metashape, OpenDroneMap) | `drone_photogrammetry_ingest.sql` — pcid 700, X/Y/Z + R/G/B (mm-scale int32 + uint16 RGB; example uses Lambert 72 EPSG:31370 for Belgian sites — adapt the SRID/offsets to your project area) | `.las` / `.laz` / `.copc` / `.ply` from the SfM/MVS export | `drone_photogrammetry_ingest.json` |
 
 The repeat-survey use case (heritage facade settlement, road-corridor change detection over time) reduces to a one-query `pcpatch_icp` or `pcpatch_gicp` between two surveys clipped to a polygon mask. GICP is the right default for vegetated or otherwise non-planar corridor scans.
 
@@ -219,7 +219,6 @@ Users:
 - The full reference is in `doc/temporal_pointcloud.xml` of the manual.
 - pgPointCloud upstream documentation: <https://pgpointcloud.github.io/pointcloud/>.
 - Companion design pages: [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB), [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB).
-- PR #818 — `pointcloud-review` branch on the fork: <https://github.com/MobilityDB/MobilityDB/pull/818>.
 
 Contributors who want the implementation story:
 

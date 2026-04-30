@@ -1,6 +1,6 @@
 # Getting Started with Temporal Point Clouds
 
-Hands-on tutorial for working with MobilityDB's `tpcpatch` type — the temporal extension of pgPointCloud's `pcpatch`. Aimed at someone with a drone LiDAR LAS / LAZ file (or a photogrammetry PLY / LAZ from Pix4D, RealityCapture, Metashape, OpenDroneMap) in hand who wants to ingest, query, filter, and re-export through Potree or PDAL.
+Hands-on tutorial for working with MobilityDB's `tpcpatch` type — the temporal extension of [pgPointCloud](https://pgpointcloud.github.io/pointcloud/)'s `pcpatch`. Aimed at someone with a drone LiDAR [LAS](https://www.ogc.org/standards/las) / [LAZ](https://laszip.org/) file (or a photogrammetry [PLY](https://en.wikipedia.org/wiki/PLY_(file_format)) / LAZ from [Pix4D](https://www.pix4d.com/), [RealityCapture](https://www.capturingreality.com/), [Metashape](https://www.agisoft.com/), [OpenDroneMap](https://opendronemap.org/)) in hand who wants to ingest, query, filter, and re-export through [Potree](https://potree.org/) or [PDAL](https://pdal.io/).
 
 > **Two drone workflows, one stack.** The pipeline below describes the LiDAR path. For drone photogrammetry, swap the pcid (XYZ + Intensity → XYZ + RGB) and source format (LAS → PLY / LAZ / COPC); everything else — `tpcpatch` ingest, MobilityDB temporal query, PCL filters, Potree export — is identical. See `contrib/pdal/examples/drone_photogrammetry_ingest.{sql,json}` for the photogrammetry counterpart of step 2.
 
@@ -12,8 +12,8 @@ You need:
 
 * PostgreSQL 17.x with `postgis` and `pointcloud` available (binaries on disk).
 * A MobilityDB build configured with `-DPOINTCLOUD=ON` so the generated `mobilitydb.control` declares `requires = 'postgis, pointcloud'` (see the [Building](Building-MobilityDB-and-MEOS) page).
-* PDAL ≥ 2.6 on `PATH`.
-* Optional: PCL ≥ 1.12 + `mobilitydb_pcl` (declares `requires = 'pointcloud, mobilitydb'`) if you want SQL-callable filters / registration.
+* [PDAL](https://pdal.io/) ≥ 2.6 on `PATH`.
+* Optional: [PCL](https://pointclouds.org/) (Point Cloud Library) ≥ 1.12 + `mobilitydb_pcl` (declares `requires = 'pointcloud, mobilitydb'`) if you want SQL-callable filters / registration.
 
 Once binaries are installed, enabling the database is a single `CASCADE`:
 
@@ -151,11 +151,11 @@ SELECT tdensity(traj) FROM drone_traj WHERE id = 42;
 -- {120.5@2024-04-29 10:00:00+00, 118.7@2024-04-29 10:00:01+00, ...}
 ```
 
-`tnpoints` and `tdensity` walk every instant of every tpcpatch row in the aggregate, so they compose with `GROUP BY` (e.g. one density tfloat per flight, one per Brussels district) and with `atGeometry` (density only inside a bridge-deck or road-corridor polygon).
+`tnpoints` and `tdensity` walk every instant of every tpcpatch row in the aggregate, so they compose with `GROUP BY` (e.g. one density tfloat per flight, or one per administrative district) and with `atGeometry` (density only inside a bridge-deck or road-corridor polygon).
 
 ### 4a. Photogrammetry-specific use cases
 
-Once a survey is in `tpcpatch`, repeat-survey change detection becomes a one-query operation. Two drone flights over the same Brussels site, weeks apart, both ingested as separate `tpcpatch` rows:
+Once a survey is in `tpcpatch`, repeat-survey change detection becomes a one-query operation. Two drone flights over the same site, weeks apart, both ingested as separate `tpcpatch` rows:
 
 ```sql
 -- Rigid alignment between this month's survey and last month's,
@@ -174,7 +174,7 @@ WHERE s1.site_name = 'Pont-de-Marchovelette'
   AND s2.survey_date = '2024-04-29';
 ```
 
-For non-planar / vegetated surfaces (e.g. Bruxelles-Mobilité's road-corridor surveys with surrounding tree canopy) prefer `pcpatch_gicp` over `pcpatch_icp` — the Mahalanobis cost over per-point local covariances is markedly more robust on those scenes.
+For non-planar / vegetated surfaces (e.g. road-corridor surveys with surrounding tree canopy) prefer `pcpatch_gicp` over `pcpatch_icp` — the Mahalanobis cost over per-point local covariances is markedly more robust on those scenes.
 
 ## 5. Export to Potree / FastPoints
 

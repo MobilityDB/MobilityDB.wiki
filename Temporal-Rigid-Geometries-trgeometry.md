@@ -26,7 +26,7 @@ Use cases include vehicles (car / truck / drone fleets where shape matters for c
 | **Type, parser, in/out** | `trgeometry_in/_out`, `trgeo_parse`, the standard `Instant` / `Sequence` / `SequenceSet` subtypes. |
 | **Construction** | `geo_tpose_to_trgeo(geometry, tpose)` builds a trgeo from a body geometry plus a pose trajectory. |
 | **Projections** | `trgeometry::tpose` (drop the geometry, keep the pose trajectory); `trgeometry::tgeompoint` (the reference-point trajectory, i.e., the pose's translation alone); `geometry(trgeometry)` (extract the body geometry). |
-| **Body-frame point sampling** | `bodyPointTrajectory(trgeometry, geometry) → tgeompoint` ([this PR](#what-this-pr-adds)). |
+| **Body-frame point sampling** | `bodyPointTrajectory(trgeometry, geometry) → tgeompoint` (see [Body-point sampling](#body-point-sampling) below). |
 | **Sweep volume** | `trgeo_traversed_area(trgeometry, unary_union)` returns the union of all instances. |
 | **Distances** | `tdistance_trgeo_geo`, `tdistance_trgeo_tpoint` (per-instant world-frame distance). |
 | **Restrictions** | `trgeo_restrict_value`, `_values`, `_timestamptz`, `_tstzset`, `_tstzspan`, `_tstzspanset`. |
@@ -35,9 +35,9 @@ Use cases include vehicles (car / truck / drone fleets where shape matters for c
 | **Indexing** | Standard temporal-spatial GiST/SP-GiST opclasses via `STBox`. |
 | **MF-JSON I/O** | Already routed via the generic `temporal_as_mfjson` machinery (`MovingRigidGeometry` type discriminator). |
 
-## What this PR adds
+## Body-point sampling
 
-`bodyPointTrajectory(trgeometry, geometry) → tgeompoint`. Given a trgeometry and a point in the body's local reference frame, returns the world-frame trajectory of that point as the body moves. The reference-point case (body-point at origin) is the special case currently exposed by the `trgeometry::tgeompoint` cast; this entry-point lifts that to arbitrary body-frame points.
+`bodyPointTrajectory(trgeometry, geometry) → tgeompoint`. Given a trgeometry and a point in the body's local reference frame, returns the world-frame trajectory of that point as the body moves. The reference-point case (body-point at origin) is the special case exposed by the `trgeometry::tgeompoint` cast; this entry-point lifts that to arbitrary body-frame points.
 
 Why it matters: most real workloads track *more than one* point on the body. A vehicle has GPS + lidar + camera mounts at distinct body-frame offsets; an articulated arm has end-effector targets relative to the shoulder; a fleet of drones records antennas, pivots, and payload-attachment points. Without this primitive, users had to extract the pose, compose by hand for each offset, and re-wrap as a `tgeompoint` — workable but verbose.
 
@@ -57,7 +57,7 @@ The full `trgeometry` programme is (roughly) seven workstreams; the body-point p
 
 | # | Workstream | Status |
 |---|---|---|
-| 1 | Body-frame point sampling | ✅ this PR |
+| 1 | Body-frame point sampling | ✅ shipped |
 | 2 | **Body-frame geometry sampling** — `bodyGeometryTrajectory(trgeometry, geometry) → tgeometry`. Generalisation of #1 to arbitrary body-frame geometries (lines, polygons, multi-points). The math is the same `lwgeom_apply_pose`; what's missing is the result type wiring (current `tgeometry` doesn't have a per-instant lifting that emits geometry-from-geometry). | 🔜 |
 | 3 | **OGC GeoPose-aware JSON I/O** — `asGeoPath(trgeometry)` / `trgeoFromGeoPath(text, geometry)`. Pairs naturally with the [GeoPose JSON I/O](Generalizing-OGC-GeoPose-in-MobilityDB) on `pose`; emits the trgeometry as a body-frame geometry plus a sequence of timed Basic-Quaternion or Basic-YPR poses. | 🔜 |
 | 4 | **SLERP-based interpolation** — currently the pose interpolation between two `trgeometry` instants follows the existing `tpose` interpolation rules (linear translation, angle-aware rotation), but a strict SLERP path on the quaternion axis is the canonical choice. Coupled with the GeoPose [quaternion math hardening](Generalizing-OGC-GeoPose-in-MobilityDB#3-quaternion-math-hardening-) workstream. | 🔜 |

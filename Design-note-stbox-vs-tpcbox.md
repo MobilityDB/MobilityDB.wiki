@@ -125,4 +125,4 @@ Cheap and reviewer-visible — signals the design intent.
 
 ## Decision
 
-Keep `tpcbox` as a distinct type. Add the `tpcbox → stbox` implicit cast and the layout-compatibility static assertions in this PR or as an immediate follow-up.
+Keep `tpcbox` as a distinct type. The `tpcbox → stbox` implicit cast and the layout-compatibility static assertions ship alongside.
