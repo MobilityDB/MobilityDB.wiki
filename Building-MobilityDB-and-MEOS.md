@@ -122,7 +122,44 @@ tpoint_as_text(const Temporal *temp, int maxdd)
 }
 ```
 
-As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the tests verifying the validity of the arguments should be done in the MEOS function `tpoint_as_text` and not in the MobilityDB function `Tpoint_as_text`. 
+As explained above, one advantage of this architecture is that it enables to have the same functionality in MEOS and in MobilityDB. It is worth noting that this requires that the verification of the validity of the input parameters of a function should be done in the MEOS function and **not** in the MobilityDB function. For example, this means that the tests verifying the validity of the arguments should be done in the MEOS function `tpoint_as_text` and not in the MobilityDB function `Tpoint_as_text`.
+
+## Build flags and the extension dependency tree
+
+MobilityDB's optional features are gated by CMake flags at configure time. Each flag does three things in lockstep:
+
+| Flag (default) | C compile (`-DXXX=1|0` macro) | SQL files concatenated into `mobilitydb--<ver>.sql` | Companion extension required at runtime |
+|---|---|---|---|
+| `-DCBUFFER=ON` (default `OFF`) | `CBUFFER=1` | `cbuffer*.sql` | none (internal types) |
+| `-DNPOINT=ON` (default `ON`) | `NPOINT=1` | `npoint*.sql` | none (internal types) |
+| `-DPOSE=ON` (default `OFF`) | `POSE=1` | `pose*.sql` | none (internal types) |
+| `-DRGEO=ON` (depends on POSE; default `OFF`) | `RGEO=1` | `rgeo*.sql` | none (internal types) |
+| `-DPOINTCLOUD=ON` (default `OFF`) | `POINTCLOUD=1` | `pointcloud*.sql` | **pgPointCloud** (must be available as a PostgreSQL extension) |
+
+`pgPointCloud` is the **only** flag that maps to an external `CREATE EXTENSION` dependency — the other four ship internal types that live entirely inside `libMobilityDB.so`.
+
+The generated `mobilitydb.control` reflects this at install time: its `requires =` clause is computed by CMake from the same flag set, so a single `CREATE EXTENSION mobilitydb CASCADE` resolves the right companion set:
+
+| Build configuration | Generated `requires =` clause | `CREATE EXTENSION mobilitydb CASCADE` pulls in |
+|---|---|---|
+| `-DPOINTCLOUD=OFF` (default) | `'postgis'` | `postgis` |
+| `-DPOINTCLOUD=ON` | `'postgis, pointcloud'` | `postgis`, `pointcloud` |
+
+Optional companions extend the chain on top:
+
+```sql
+CREATE EXTENSION mobilitydb CASCADE;          -- postgis (+ pointcloud if POINTCLOUD=ON)
+CREATE EXTENSION pointcloud_postgis;          -- PC <-> PostGIS interop (declares requires = 'pointcloud, postgis')
+CREATE EXTENSION mobilitydb_pcl;              -- contrib/pcl PCL bridge (declares requires = 'pointcloud, mobilitydb')
+CREATE EXTENSION mobilitydb_datagen;          -- regression-corpus generators (declares requires = 'mobilitydb')
+CREATE EXTENSION h3_postgis CASCADE;          -- third-party: H3 + PostGIS-raster (declares requires = 'h3, postgis, postgis_raster')
+```
+
+Each line above is a self-contained one-shot — `CASCADE` on the leaf walks the chain.
+
+### Why a `POINTCLOUD=OFF` install can't load `mobilitydb_pcl`
+
+`mobilitydb_pcl.control` declares `requires = 'pointcloud, mobilitydb'`. PostgreSQL satisfies that by checking only that the named extensions are present; it does not inspect MobilityDB's CMake flags. But the bridge's C code calls into MobilityDB's pgPointCloud types (`Tpcpatch`, `Pcpatch`), so if those types are missing — which is the case on a `POINTCLOUD=OFF` build — `LOAD 'mobilitydb_pcl-1.4'` fails at link time with an unresolved-symbol error. Bottom line: build MobilityDB with `-DPOINTCLOUD=ON` whenever you intend to load `mobilitydb_pcl`.
 
 
 

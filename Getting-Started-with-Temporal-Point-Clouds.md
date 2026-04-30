@@ -10,10 +10,22 @@ The depth-first reference for the type system itself is [Generalizing pgPointClo
 
 You need:
 
-* PostgreSQL 17.x with the `mobilitydb`, `pointcloud`, `postgis`, and `mobilitydb_datagen` extensions installed.
+* PostgreSQL 17.x with `postgis` and `pointcloud` available (binaries on disk).
+* A MobilityDB build configured with `-DPOINTCLOUD=ON` so the generated `mobilitydb.control` declares `requires = 'postgis, pointcloud'` (see the [Building](Building-MobilityDB-and-MEOS) page).
 * PDAL ≥ 2.6 on `PATH`.
-* Optional: PCL ≥ 1.12 if you want SQL-callable filters / registration.
-* The `pointcloud-review` MobilityDB build, plus `contrib/pdal/` and `contrib/pcl/` built and installed (see the README in each).
+* Optional: PCL ≥ 1.12 + `mobilitydb_pcl` (declares `requires = 'pointcloud, mobilitydb'`) if you want SQL-callable filters / registration.
+
+Once binaries are installed, enabling the database is a single `CASCADE`:
+
+```sql
+CREATE EXTENSION mobilitydb CASCADE;
+-- NOTICE:  installing required extension "postgis"
+-- NOTICE:  installing required extension "pointcloud"
+CREATE EXTENSION mobilitydb_pcl;     -- optional, for the PCL bridge
+CREATE EXTENSION mobilitydb_datagen; -- optional, only needed for the regression test corpus
+```
+
+If your build is `-DPOINTCLOUD=OFF`, only PostGIS is pulled in and the temporal pgPointCloud types are absent — there is no separate "lite mode" to switch into at runtime, the choice is at build time.
 
 To verify in five seconds, run the end-to-end demo:
 
