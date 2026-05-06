@@ -28,6 +28,13 @@ Native MobilityDB types — design notes documenting current state and open work
 
 * [Weighted Local Outlier Factor in PostGIS](Weighted-Local-Outlier-Factor-in-PostGIS) — the LOF implementation used in `lof()`.
 
+## Design notes
+
+Design notes document architectural decisions: the trade-offs considered, the option chosen, and why. They are the durable record of decisions that would otherwise live only in PR threads.
+
+* [Design note — `tpcbox` vs `stbox + pcid`](Design-note-stbox-vs-tpcbox) — should the pgPointCloud bounding box collapse into STBox? Decision: keep separate, with an implicit cast and layout-compatibility static assertions.
+* [Design note — MobilityAPI: backend-agnostic refactor](MobilityAPI-backend-agnostic-refactor) — removing the PyMEOS dependency so MobilityAPI can front MobilityDB or MobilityDuck interchangeably. Pending sign-off ([Discussion #835](https://github.com/MobilityDB/MobilityDB/discussions/835)).
+
 ## Community proposals
 
 * [RFCs and Community Proposals](RFCs-and-Community-Proposals) — active Request for Comments documents (npoint portability, TemporalParquet, MEOS-API, pcpoint libpc exposure).
