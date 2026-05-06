@@ -28,6 +28,10 @@ Native MobilityDB types — design notes documenting current state and open work
 
 * [Weighted Local Outlier Factor in PostGIS](Weighted-Local-Outlier-Factor-in-PostGIS) — the LOF implementation used in `lof()`.
 
+## Community proposals
+
+* [RFCs and Community Proposals](RFCs-and-Community-Proposals) — active Request for Comments documents (npoint portability, TemporalParquet, MEOS-API, pcpoint libpc exposure).
+
 ## Project
 
 * [MobilityDB Project Steering Committee](MobilityDB-Project-Steering-Committe)
