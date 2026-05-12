@@ -11,18 +11,18 @@ This wiki collects design notes and tutorials that are too long-form for the man
 
 ## Generalizing third-party types
 
-These pages explain how a base type from a PostgreSQL extension is lifted into MobilityDB's set + temporal vocabulary, with worked examples comparing the original API to its `*set` and `t*` counterparts.
+These pages explain how a base type from a PostgreSQL extension is lifted into MobilityDB's set and temporal vocabulary, with worked examples comparing the original API to its `*set` and `t*` counterparts.
 
-* [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB) — `jsonb` → `jsonbset` + `tjsonb`.
-* [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB) — Uber H3 cells → `h3index` + `h3indexset` + `th3index`.
-* [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB) — `pcpoint` / `pcpatch` → `pcpointset` / `pcpatchset` + `tpcpoint` / `tpcpatch`.
-* [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB) — OGC GeoPose v1.0 → `pose` + `poseset` + `tpose` (Basic conformance classes, JSON I/O landed; SLERP, frame transforms, derived scalars in flight).
+* [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB) — `jsonb` becomes `jsonbset` and `tjsonb`.
+* [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB) — Uber H3 cells become `h3index`, `h3indexset`, and `th3index`.
+* [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB) — `pcpoint` and `pcpatch` become `pcpointset`, `pcpatchset`, `tpcpoint`, and `tpcpatch`.
+* [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB) — OGC GeoPose v1.0 becomes `pose`, `poseset`, and `tpose`.
 
 ## Native temporal types
 
-Native MobilityDB types — design notes documenting current state and open work, not third-party-extension lifts.
+Native MobilityDB types beyond the third-party-extension lifts.
 
-* [Temporal Rigid Geometries (`trgeometry`)](Temporal-Rigid-Geometries-trgeometry) — moving rigid bodies (geometry + tpose). Body-frame point sampling landed; OGC GeoPath JSON I/O, SLERP coupling, snapshot-at-time, collision-time queries in flight.
+* [Temporal Rigid Geometries (`trgeometry`)](Temporal-Rigid-Geometries-trgeometry) — moving rigid bodies as geometry plus tpose.
 
 ## Algorithms and data structures
 
@@ -30,14 +30,13 @@ Native MobilityDB types — design notes documenting current state and open work
 
 ## Design notes
 
-Design notes document architectural decisions: the trade-offs considered, the option chosen, and why. They are the durable record of decisions that would otherwise live only in PR threads.
+Design notes describe the current architecture of specific design decisions.
 
-* [Design note — `tpcbox` vs `stbox + pcid`](Design-note-stbox-vs-tpcbox) — should the pgPointCloud bounding box collapse into STBox? Decision: keep separate, with an implicit cast and layout-compatibility static assertions.
-* [Design note — MobilityAPI: backend-agnostic refactor](MobilityAPI-backend-agnostic-refactor) — removing the PyMEOS dependency so MobilityAPI can front MobilityDB or MobilityDuck interchangeably. Pending sign-off ([Discussion #835](https://github.com/MobilityDB/MobilityDB/discussions/835)).
+* [tpcbox vs stbox](Design-note-stbox-vs-tpcbox) — why the pgPointCloud bounding box is a distinct type from STBox.
 
 ## Community proposals
 
-* [RFCs and Community Proposals](RFCs-and-Community-Proposals) — active Request for Comments documents (npoint portability, TemporalParquet, MEOS-API, pcpoint libpc exposure).
+* [RFCs and Community Proposals](RFCs-and-Community-Proposals) — Request for Comments documents for ecosystem-level proposals.
 
 ## Project
 

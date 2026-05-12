@@ -51,20 +51,6 @@ SELECT VehicleID,
 FROM   Fleet;
 ```
 
-## What's still in flight
-
-The full `trgeometry` programme is (roughly) seven workstreams; the body-point primitive closes #1.
-
-| # | Workstream | Status |
-|---|---|---|
-| 1 | Body-frame point sampling | ✅ shipped |
-| 2 | **Body-frame geometry sampling** — `bodyGeometryTrajectory(trgeometry, geometry) → tgeometry`. Generalisation of #1 to arbitrary body-frame geometries (lines, polygons, multi-points). The math is the same `lwgeom_apply_pose`; what's missing is the result type wiring (current `tgeometry` doesn't have a per-instant lifting that emits geometry-from-geometry). | 🔜 |
-| 3 | **OGC GeoPose-aware JSON I/O** — `asGeoPath(trgeometry)` / `trgeoFromGeoPath(text, geometry)`. Pairs naturally with the [GeoPose JSON I/O](Generalizing-OGC-GeoPose-in-MobilityDB) on `pose`; emits the trgeometry as a body-frame geometry plus a sequence of timed Basic-Quaternion or Basic-YPR poses. | 🔜 |
-| 4 | **SLERP-based interpolation** — currently the pose interpolation between two `trgeometry` instants follows the existing `tpose` interpolation rules (linear translation, angle-aware rotation), but a strict SLERP path on the quaternion axis is the canonical choice. Coupled with the GeoPose [quaternion math hardening](Generalizing-OGC-GeoPose-in-MobilityDB#3-quaternion-math-hardening-) workstream. | 🔜 |
-| 5 | **Snapshot at time** — `valueAtTimestamp(trgeometry, t) → geometry` returning the world-frame body shape at instant `t`. Probably already implementable via the generic `temporal_value_at_timestamp` machinery; needs a verification + a dedicated SQL alias. | 🔜 |
-| 6 | **Improved collision queries on top of V-clip** — the existing `trgeo_vclip.c` implements the closest-feature algorithm; what's missing is a high-level `firstCollisionTime(trgeometry, trgeometry)` that returns the first instant of contact (if any). Useful for safety-envelope analytics. | 🔜 |
-| 7 | **Coupled `trgeo_round` + dimensions check across pose components** — current `trgeo_round` rounds the body geometry but the pose-component rounding is independent; a unified knob makes test fixtures easier to write. Minor. | 🔜 |
-
 ## Engineering notes / hazards
 
 These mirror the GeoPose page's hazards — same physics underneath, plus a few `trgeometry`-specific ones.
