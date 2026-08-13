@@ -35,17 +35,17 @@ After having the function to be lifted, we need to provide the functions require
 
 Consider the first case above, when one of the arguments is temporal and another is a base type. The following figure explains the idea of adding a turning point.
 
-![Adding a turning point for distance(tpoint, point)](https://docs.mobilitydb.com/pub/lifting_base.png)
+![Adding a turning point for distance(tpoint, point)](https://mobilitydb.github.io/MobilityDB/master/images/lifting_base.png)
 
 When computing the temporal distance, we need to add the turning point at the timestamp `t` at which the distance between point `p` and the segment defined by the points `p1` and `p2` is minimal. Thus, the result of the temporal distance would be composed of three instants: `[ST_Distance(p1, p)@t1, ST_Distance(p, q)@t, ST_Distance(p2, p)@t2]`. The MobilityDB function that computes this turning point is called `tpoint_geo_min_dist_at_timestamp`.
 
 Now, consider the second case above when both arguments are temporal points. The first thing to do is to synchronize the two temporal points as illustrated by the following figure
 
-![Synchronizing two temporal point](https://docs.mobilitydb.com/pub/synchronize.png)
+![Synchronizing two temporal point](https://mobilitydb.github.io/MobilityDB/master/images/synchronize.png)
 
 Synchronization is done internally by MobilityDB by (1) restricting the two arguments to their common time span, i.e., keeping only the parts between the leftmost and rightmost continuous vertical lines, and (2) adding to both arguments the intermediate points represented by the dashed vertical lines. Consider now the following figure that explains how to add the turning points to a pair of synchronized segments.
 
-![Adding a turning point for distance(tpoint, tpoint)](https://docs.mobilitydb.com/pub/lifting_temp.png)
+![Adding a turning point for distance(tpoint, tpoint)](https://mobilitydb.github.io/MobilityDB/master/images/lifting_temp.png)
 
 Here we have two objects o1 and o2. The first object moves from `p1@t1` to `p2@t2` while the second object moves from `p3@t1` to `p1@t2`. The turning point is the defined by the location of the two objects at the time `t` in which the distance between the two objects is minimal. Therefore the result of the temporal function for this segment would be composed of three instants: `[ST_Distance(p1, p3)@t1, ST_Distance(p, q)@t, ST_Distance(p1, p2)@t2]`. The MobilityDB function that computes this turning point is called `tpoint_min_dist_at_timestamp`.
 
