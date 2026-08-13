@@ -2,6 +2,12 @@
 
 In this document, we explain how we generalized PostgreSQL [JSON functions and operators](https://www.postgresql.org/docs/current/functions-json.html) for the MobilityDB types `jsonbset` and `tjsonb`, which represent, respectively, sets of JSONB values and temporal JSONB values. We generalized those operations whose result can be represented in the MobilityDB type system. The functions that have not been generalized deal with constructing JSONB values and with extracting items from JSONB values as a set of records. Notice also that JSON functions that return `true` cannot be generalized to type `jsonbset` because the result would be of type boolean set, which is no meaningful.
 
+## Function names
+
+A generalized function keeps the word sequence of the PostgreSQL function it lifts and spells it in camelCase, which is how the MobilityDB SQL API names functions. The leading token is the MobilityDB type, so `jsonb_extract_path` becomes `jsonbsetExtractPath` for a set of JSONB values and `tjsonbExtractPath` for a temporal JSONB value, and `jsonb_object_field_text` becomes `jsonbsetObjectFieldText` and `tjsonbObjectFieldText`. The type token stays in the name because three members of the family — `set`, `insert` and `delete` — are reserved words without it. The PostgreSQL operators (`->`, `->>`, `#>`, `#>>`, `@>`, `?`, `?|`, `?&`, `||`, `-`, `#-`) apply to the MobilityDB types under their own symbols, so a query that uses them reads the same over `jsonb`, `jsonbset` and `tjsonb`.
+
+The same convention applies to every family that lifts an external API: the h3-pg function `h3_cell_to_parent` is `th3CellToParent` over a temporal H3 cell index, and the OGC GeoPose conversion is `poseFromGeoPose`.
+
 To illustrate this, we will use the [JSON Pizza](https://aiven.io/developer/postgresql-jsonb-cheatsheet) example from [Aiven](https://aiven.io/).
 
 ## Create the tables 
@@ -154,11 +160,11 @@ SELECT jsonb_extract_path(ShopData, 'pizzas', '1', 'pizzaName')
 FROM PizzaShops;
 -- "Margherita"
 
-SELECT tjsonb_extract_path(ShopData, ARRAY[text 'pizzas', '1', 'pizzaName'])
+SELECT tjsonbExtractPath(ShopData, ARRAY[text 'pizzas', '1', 'pizzaName'])
 FROM TempPizzaShops;
 -- "Margherita"@2001-01-01 00:00:00+01
 
-SELECT jsonbset_extract_path(ShopData, ARRAY[text 'pizzas', '1', 'pizzaName'])
+SELECT jsonbsetExtractPath(ShopData, ARRAY[text 'pizzas', '1', 'pizzaName'])
 FROM AllPizzaShops;
 -- {"\"Margherita\"", "\"Capri\""}
 ```
@@ -238,7 +244,7 @@ SELECT jsonb_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")'
 FROM PizzaShops;
 -- t
 
-SELECT tjsonb_path_exists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
+SELECT tjsonbPathExists(ShopData, '$.pizzas[*].pizzaName ? (@ == "Margherita")')
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
@@ -261,7 +267,7 @@ SELECT jsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
 FROM PizzaShops;
 -- t
 
-SELECT tjsonb_path_match(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
+SELECT tjsonbPathMatch(ShopData, '$.pizzas[*].pizzaName == "Margherita"')
 FROM TempPizzaShops;
 -- t@2001-01-01 00:00:00+01
 ```
@@ -282,11 +288,11 @@ SELECT jsonb_path_query_array(ShopData, '$.pizzas[*] ? (@.pizzaName == "Salami")
 FROM PizzaShops;
 -- [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}]
 
-SELECT tjsonb_path_query_array(ShopData, jsonpath '$.pizzas[*] ? (@.pizzaName == "Salami")', jsonb '{}', true)
+SELECT tjsonbPathQueryArray(ShopData, jsonpath '$.pizzas[*] ? (@.pizzaName == "Salami")', jsonb '{}', true)
 FROM TempPizzaShops;
 -- [{"pizzaName": "Salami", "additionalToppings": ["bacon", "hot-pepper"]}]@2001-01-01 00:00:00+01
 
-SELECT jsonbset_path_query_array(ShopData, jsonpath '$.pizzas[*] ? (@.pizzaName == "Salami")', jsonb '{}', true)
+SELECT jsonbsetPathQueryArray(ShopData, jsonpath '$.pizzas[*] ? (@.pizzaName == "Salami")', jsonb '{}', true)
 FROM AllPizzaShops;
 --  {"[{\"pizzaName\": \"Salami\", \"additionalToppings\": [\"bacon\", \"hot-pepper\"]}]", []}
 ```
@@ -298,11 +304,11 @@ SELECT jsonb_array_length(ShopData->'phoneNumbers')
 FROM PizzaShops;
 -- 2
 
-SELECT tjsonb_array_length(ShopData->'phoneNumbers')
+SELECT tjsonbArrayLength(ShopData->'phoneNumbers')
 FROM TempPizzaShops;
 -- 2@2001-01-01 00:00:00+01
 
-SELECT jsonbset_array_length(ShopData->'phoneNumbers')
+SELECT jsonbsetArrayLength(ShopData->'phoneNumbers')
 FROM AllPizzaShops;
 -- {2}
 ```
@@ -529,7 +535,7 @@ FROM PizzaShops;
   }
 ] */
 
-SELECT tjsonb_set(ShopData->'pizzas', '{0,"pizzaName"}',
+SELECT tjsonbSet(ShopData->'pizzas', '{0,"pizzaName"}',
   to_jsonb('4 Stagioni'::text), false)
 FROM TempPizzaShops;
 /*
@@ -544,7 +550,7 @@ FROM TempPizzaShops;
   }
 ]@2001-01-01 00:00:00+01 */
 
-SELECT jsonbset_set(ShopData->'pizzas', '{0,"pizzaName"}',
+SELECT jsonbsetSet(ShopData->'pizzas', '{0,"pizzaName"}',
   to_jsonb('4 Stagioni'::text), false)
 FROM AllPizzaShops;
 /*
@@ -596,7 +602,7 @@ FROM PizzaShops;
   "phoneNumbers": ["(935)503-3765x4154", "(935)12345"]
 } */
 
-SELECT tjsonb_strip_nulls(ShopData) no_nulls
+SELECT tjsonbStripNulls(ShopData) no_nulls
 FROM TempPizzaShops;
 /*
 {
@@ -618,7 +624,7 @@ FROM TempPizzaShops;
 }@2001-01-01 00:00:00+01 */
 
 
-SELECT jsonbset_strip_nulls(ShopData) no_nulls
+SELECT jsonbsetStripNulls(ShopData) no_nulls
 FROM AllPizzaShops;
 /*
 {
@@ -659,7 +665,7 @@ FROM PizzaShops;
   "phoneNumbers": ["12345", "(935)503-3765x4154", "(935)12345"]
 } */
 
-SELECT tjsonb_insert(ShopData, '{"phoneNumbers",0}',
+SELECT tjsonbInsert(ShopData, '{"phoneNumbers",0}',
   to_jsonb('12345'::text), false) AS add_first_phone_number
 FROM TempPizzaShops;
 /*
@@ -674,7 +680,7 @@ FROM TempPizzaShops;
 }@2001-01-01 00:00:00+01 */
 
 
-SELECT jsonbset_insert(ShopData, '{"phoneNumbers",0}',
+SELECT jsonbsetInsert(ShopData, '{"phoneNumbers",0}',
   to_jsonb('12345'::text), false) AS add_first_phone_number
 FROM AllPizzaShops;
 /*
@@ -726,7 +732,7 @@ FROM PizzaShops;
      }                             +
  ] */
 
-SELECT tjsonb_pretty(ShopData->'pizzas')
+SELECT tjsonbPretty(ShopData->'pizzas')
 FROM TempPizzaShops;
 /*
  "[                                +
@@ -747,7 +753,7 @@ FROM TempPizzaShops;
      }                             +
  ]"@2001-01-01 00:00:00+01 */
 
-SELECT jsonbset_pretty(ShopData->'pizzas')
+SELECT jsonbsetPretty(ShopData->'pizzas')
 FROM AllPizzaShops;
 /*
  {"[                                   +
