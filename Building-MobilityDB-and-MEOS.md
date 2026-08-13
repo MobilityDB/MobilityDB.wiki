@@ -1,6 +1,6 @@
-<img src="https://mobilitydb.github.io/MobilityDB/images/mobilitydb-logo.png" width="200" alt="MobilityDB Logo" />
+<img src="https://mobilitydb.github.io/MobilityDB/master/images/mobilitydb-logo.png" width="200" alt="MobilityDB Logo" />
 
-<img src="https://docs.mobilitydb.com/pub/meos-logo.png" width="200" alt="MEOS Logo" />
+<img src="https://mobilitydb.github.io/MobilityDB/master/images/meos-logo.png" width="200" alt="MEOS Logo" />
 
 ## Interplay between MobilityDB and MEOS
 
