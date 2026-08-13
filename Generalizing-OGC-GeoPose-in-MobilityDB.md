@@ -156,6 +156,6 @@ These are GeoPose-specific issues that surface during implementation:
 
 ## See also
 
-- Full reference: the Temporal Poses chapter of the [MobilityDB manual](https://docs.mobilitydb.com/MobilityDB/master/). API reference: the [Doxygen index](https://docs.mobilitydb.com/MobilityDB/master-dev/).
+- Full reference: the Temporal Poses chapter of the [MobilityDB manual](https://docs.mobilitydb.com/MobilityDB/master/). API reference: the [Doxygen index](https://mobilitydb.github.io/MobilityDB/master-dev/).
 - Companion pages: [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB), [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB), [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB).
 - OGC GeoPose v1.0: <https://www.ogc.org/standards/geopose/>.
