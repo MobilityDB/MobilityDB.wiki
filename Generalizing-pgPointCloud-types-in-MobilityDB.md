@@ -212,7 +212,7 @@ Users:
 
 - [Getting Started with Temporal Point Clouds](Getting-Started-with-Temporal-Point-Clouds) — hands-on tutorial: drone `.laz` → `tpcpatch` → query → PCL filter → Potree export.
 - [MobilityDB and Potree: Brussels Collaborations](MobilityDB-and-Potree-Brussels-Collaborations) — connection points to FARI CAVE and LISA / PANORAMA.
-- Full reference: the **Temporal Point Clouds** chapter of the [MobilityDB manual](https://docs.mobilitydb.com/MobilityDB/master/) (drill into the chapter list from the index). API reference: the [Doxygen index](https://mobilitydb.github.io/MobilityDB/master-dev/), groups `mobilitydb_pointcloud_*`.
+- Full reference: the **Temporal Point Clouds** chapter of the [MobilityDB manual](https://mobilitydb.github.io/MobilityDB/master/) (drill into the chapter list from the index). API reference: the [Doxygen index](https://mobilitydb.github.io/MobilityDB/master-dev/), groups `mobilitydb_pointcloud_*`.
 - pgPointCloud upstream documentation: <https://pgpointcloud.github.io/pointcloud/>.
 - Companion design pages: [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB), [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB).
 
