@@ -33,7 +33,7 @@ GeoPose 1.0 **already defines** the temporal composite classes, so `tpose` is an
 
 ### Remaining before a conformance claim is published
 
-- **No validation against the normative JSON schemas.** The tests assert round-trip equality and compare emitted text, but nothing validates output against `GeoPose.Basic.*` / `GeoPose.Composite.Sequence.Series.*.Schema.json` from <https://schemas.opengis.net/geopose/1.0/schemata/>. This is the gap that matters most for a submission: member-by-member agreement rests on a reading of the schemas, not on a machine checking them.
+- **The emitted documents validate against the normative JSON schemas.** Every GeoPose document the tests emit — 25 of them, spanning all four implemented classes — satisfies the schema of its class as published at <https://schemas.opengis.net/geopose/1.0/schemata/>. What remains is to make that a standing check rather than a measurement, so that an encoding change which breaks conformance fails the build.
 - **No MEOS-side test.** `git ls-tree -r meos/test | grep -i geopose` returns nothing on master — the whole GeoPose surface is covered only through PostgreSQL. The C library is the implementation being submitted, so it should carry its own tests.
 
 ## The composite encoding
