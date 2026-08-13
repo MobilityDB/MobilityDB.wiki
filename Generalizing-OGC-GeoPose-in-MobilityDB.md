@@ -1,6 +1,6 @@
 # Generalizing OGC GeoPose in MobilityDB
 
-MobilityDB extends OGC's [GeoPose v1.0](https://www.ogc.org/standards/geopose/) standard into the set and temporal vocabulary. MobilityDB ships `pose` (a static position-plus-orientation) and `tpose` (its temporal lifting), with set-type, bounding-box, distance, comparison, and spatial-function support:
+MobilityDB implements OGC's [GeoPose v1.0](https://www.ogc.org/standards/geopose/) standard and generalizes it into the set and temporal vocabulary. MobilityDB ships `pose` (a static position-plus-orientation) and `tpose` (its temporal lifting), with set-type, bounding-box, distance, comparison, and spatial-function support:
 
 ```sql
 SELECT pose 'Pose(Point(1 1),0.5)';                       -- 2D: x, y, theta-radians
@@ -10,9 +10,54 @@ SELECT * FROM tpose '[Pose(...)@2026-01-01, Pose(...)@2026-01-02]';
 
 The 3D form is a position plus unit quaternion in Hamilton convention (W, X, Y, Z), which matches GeoPose's Basic-Quaternion conformance class structurally.
 
-## What OGC GeoPose mandates
+## Conformance status
 
-GeoPose v1.0 ([OGC 21-056r10](https://docs.ogc.org/is/21-056r10/21-056r10.html)) defines two Basic conformance classes for the canonical JSON encoding:
+GeoPose v1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html)) defines **eight** conformance classes, one per standardization target (Clause 2.2), each with a normative JSON schema under <https://schemas.opengis.net/geopose/1.0/schemata/>.
+
+| # | Conformance class | Status in MobilityDB | Evidence |
+|---|---|---|---|
+| 1 | Basic-YPR | **Implemented** | `pose_as_geopose(p, 1, …)` / `poseFromGeoPose` |
+| 2 | Basic-Quaternion | **Implemented** | `pose_as_geopose(p, 0, …)`, the default |
+| 3 | Advanced | **Not implemented** | needs a user-supplied `FrameSpecification` inner frame; see *Frame registry* below |
+| 4 | Chain | **Not implemented** | — |
+| 5 | Graph | **Not implemented** | — |
+| 6 | Regular Time Series | **Implemented** | `tpose_as_geopose` / `tpose_from_geopose`, emitted when the instants are equally spaced |
+| 7 | Irregular Time Series | **Implemented** | same pair, emitted otherwise |
+| 8 | Stream | **Not implemented** | open-ended; MobilityDB's expandable append path is the natural carrier |
+
+Every class marked implemented is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (78 queries, round-trips and error paths).
+
+The Basic **pose-level** encoding matches the Basic schemas member for member: `position`/`lat`/`lon`/`h`, `quaternion`/`x`/`y`/`z`/`w` and `angles`/`yaw`/`pitch`/`roll`.
+
+GeoPose 1.0 **already defines** the temporal composite classes, so `tpose` is an *implementation* of Regular and Irregular Time Series rather than an extension beyond the standard. Where MobilityDB genuinely goes further is the algebra over those sequences — bounding boxes, distance, spatial relationships, aggregation and indexing — and `trgeometry`, a pose plus a reference geometry, which the standard does not cover.
+
+### Remaining before a conformance claim is published
+
+- **No validation against the normative JSON schemas.** The tests assert round-trip equality and compare emitted text, but nothing validates output against `GeoPose.Basic.*` / `GeoPose.Composite.Sequence.Series.*.Schema.json` from <https://schemas.opengis.net/geopose/1.0/schemata/>. This is the gap that matters most for a submission: member-by-member agreement rests on a reading of the schemas, not on a machine checking them.
+- **No MEOS-side test.** `git ls-tree -r meos/test | grep -i geopose` returns nothing on master — the whole GeoPose surface is covered only through PostgreSQL. The C library is the implementation being submitted, so it should carry its own tests.
+
+## The composite encoding
+
+`tpose_as_geopose` picks the class from the data: a single instant yields a Basic document, and a sequence yields a Series — Regular when the instants are equally spaced, Irregular otherwise.
+
+```
+header               poseCount, startInstant, stopInstant, transitionModel
+interPoseDuration    (Regular only)
+outerFrame           LTP-ENU anchored at the first instant
+innerFrameSeries     (Regular)   — inner frames, positionally timed
+innerFrameAndTimeSeries (Irregular) — {frame, validTime} pairs
+trailer              poseCount
+```
+
+Three encoding decisions each rest on a specific normative requirement rather than on invention:
+
+- **Time is Unix milliseconds.** Requirement 10 states a `GeoPose_Instant` "shall express Unix Time in seconds multiplied by 1,000, with the unit of measure in milliseconds", and Annex C.2 that time values are integers needing 64 bits. The conversion reuses the one epoch constant the codebase already keeps for PostGIS trajectory encoding (`DELTA_UNIX_POSTGRES_EPOCH`, scaled to milliseconds), and rounds towards negative infinity so pre- and post-2000 timestamps drop their sub-millisecond remainder the same way.
+- **The transition model uses the standard's enumeration.** Requirement 35 asks for an instance of `TransitionModel`, whose attested literals are `interpolate` and `none`. Linear interpolation is `interpolate`; step and discrete interpolation estimate nothing between poses and are both `none`. Since those two literals cannot tell step from discrete apart, the exact interpolation is named in `parameters` — which Requirement 9 places outside the standard's scope — using the same vocabulary as MobilityDB's MF-JSON encoding, so one vocabulary serves both OGC encodings and the round trip stays lossless.
+- **The outer frame is LTP-ENU, not an EPSG code.** Requirements 26 and 31 describe the Series outer frame as a local tangent plane; it is anchored at the first instant's position, with the inner frames expressed as `RotateTranslate` relative to it.
+
+`FrameSpecification` carries `authority`, `id` and `parameters`; all three are required by the schema, so `parameters` is emitted even when empty.
+
+## What the Basic classes mandate
 
 **Basic-Quaternion**:
 ```json
@@ -42,24 +87,53 @@ SELECT poseFromGeoPose('{"position":{"lat":47,"lon":8,"h":1500},
 -- Conformance: 0 = Basic-Quaternion (default, lossless), 1 = Basic-YPR.
 -- Precision: significant digits to keep; -1 = json-c default lossless.
 SELECT asGeoPose(p, 0, 6) FROM poses;
+
+-- Temporal poses use the same pair of names. The class follows the data:
+-- Basic for a single instant, Regular or Irregular Series for a sequence.
+SELECT asGeoPose(tpose '[Pose(Point(0 0), 0)@2026-01-01,
+                         Pose(Point(0 1), 0)@2026-01-02]', 0, 6);
+SELECT tposeFromGeoPose('{"header": …, "outerFrame": …}');
 ```
+
+For temporal poses the `conformance` argument selects the orientation encoding of a Basic document; a Series always carries quaternion inner frames.
 
 C surface (`meos/include/meos_pose.h`):
 
 ```c
 extern Pose *pose_from_geopose(const char *json);
 extern char *pose_as_geopose(const Pose *pose, int conformance, int precision);
+extern Temporal *tpose_from_geopose(const char *json);
+extern char *tpose_as_geopose(const Temporal *temp, int conformance, int precision);
 ```
 
 The auto-detection rule on input: if a `quaternion` member is present, Basic-Quaternion; else if an `angles` member is present, Basic-YPR; else error. A 2D pose is detected when the input is Basic-YPR with `pitch=0`, `roll=0`, and `h` absent, which is the canonical 2D-trajectory shape where height and tilt are not tracked.
 
 On output the position is always emitted as `{lat, lon, h}` with `h` defaulting to `0` for 2D poses, so the JSON document is a complete Basic-class instance. The conformance class controls how the orientation is rendered: `{x, y, z, w}` for Basic-Quaternion or `{yaw, pitch, roll}` in degrees for Basic-YPR. The internal representation is always the unit quaternion; Basic-YPR output is a quaternion-to-Euler decomposition with the asin pitch term clamped to `[-1, 1]` to absorb the small numeric drift `|q| - 1 ≈ 1e-15` that long compositions can introduce.
 
-The Basic conformance classes mandate a geographic outer frame. The implementation accepts SRID 4326 inputs and rejects projected SRIDs at the conversion boundary; use the WKT or WKB I/O for projected coordinates.
+The Basic conformance classes mandate a geographic outer frame. Both WGS-84 geographic codes are accepted — **4326** (2D) and **4979** (3D) — as is unknown SRID, treated as geographic; projected SRIDs are rejected at the conversion boundary with *"GeoPose JSON requires a WGS-84 geographic SRID (4326 or 4979)"*. A GeoPose position is `{lat, lon, h}`, so 4979 is the code that describes it, while 4326 is what the rest of the pose surface uses and is what a document emits. The coordinate values are identical under either, so the two round-trip to the same document — which `103_pose_geopose.test.sql` asserts directly. Use the WKT or WKB I/O for projected coordinates.
 
-Test coverage:
-- `meos/test/geopose_test.c` exercises six round-trip cases (Basic-Quaternion, Basic-Quaternion to YPR view, Basic-YPR yaw-only, Basic-YPR with all three angles, identity quaternion, 2D pose).
-- `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` covers the same round-trips plus seven error paths through PostgreSQL's exception system.
+Test coverage lives in `mobilitydb/test/pose/queries/103_pose_geopose.test.sql`: 78 queries covering the Basic round-trips (Basic-Quaternion, its YPR view, yaw-only, all three angles, identity quaternion, 2D pose), the Regular and Irregular Series round-trips including a sequence set, precision-independence of the round trip, the 4326/4979 equivalence, and the error paths through PostgreSQL's exception system. `107_geopose_frames.test.sql` covers the frame registry.
+
+## Frame registry
+
+`mobilitydb/sql/pose/120_geopose_frames.in.sql` creates a `geopose_frames` catalog seeded with six rows, with `geoPoseFrameSRID`, `geoPoseFrameName` and `geoPoseFrameIsGeographic` as its lookup interface. The table is marked with `pg_extension_config_dump` so `pg_dump` preserves user-registered frames.
+
+| # | authority | code | frame |
+|---|---|---|---|
+| 1 | `EPSG` | `4326` | WGS-84 geographic (lat/lon/h) |
+| 2 | `EPSG` | `4978` | WGS-84 ECEF |
+| 3 | `OGC` | `LTP` | local tangent plane, East-North-Up |
+| 4 | `OGC` | `BODY` | right-handed body axes, the default inner frame |
+| 5 | `/geopose/1.0` | `LTP-ENU` | outer frame of a Composite Sequence Series |
+| 6 | `/geopose/1.0` | `RotateTranslate` | inner frame of a Composite Sequence Series |
+
+Rows 5 and 6 are exactly the `FrameSpecification` pair a Series emits, so the registry documents the encoder's frames under the same authority and id the JSON carries.
+
+**Not wired:** no C code reads `geopose_frames` — `git grep geopose_frames -- meos/src mobilitydb/src` returns nothing on master. The frames the encoder needs today are fixed by the standard rather than chosen by the user: the Basic classes mandate a geographic outer frame, which the SRID carries, and a Series outer frame is LTP-ENU anchored at the first instant. So the encoder builds its `FrameSpecification` from constants and the registry stays informational.
+
+**Future:** the registry becomes load-bearing at the Advanced class (3), where the inner frame is a user-supplied `FrameSpecification` rather than a fixed one. Its `authority` and `code` columns are already the `authority` and `id` of the normative schemas, so an Advanced encoder resolves a frame through this catalog instead of through new syntax.
+
+The frame *transformation* machinery does exist and is exercised: `transform(pose, srid)` applies the ENU↔ECEF orientation correction, and it is lifted to `tpose` and `poseset` through `pose_transf_pj`.
 
 ## Hazards
 
@@ -67,7 +141,7 @@ These are GeoPose-specific issues that surface during implementation:
 
 1. **Quaternion sign convention (the double cover).** `q` and `-q` represent the same rotation. Naive byte-cmp or hash treats them as different. Comparisons canonicalise (force `W ≥ 0`) before byte-level compare.
 2. **SLERP near identity or antipode.** Floating-point catastrophic cancellation when the two quaternions are very close (`asin` near 0) or near opposite (`asin` near π). The implementation falls back to LERP+normalise when `|q1·q2| > 0.9995` and flips one quaternion when the dot product is negative (shortest-path interpolation).
-3. **Normalisation drift in long sequences.** Every interpolation step accumulates ~1e-16 of error in `|q|`. Over a million-instant trajectory this matters. Renormalisation happens on construction; long-running compositions can call `pose_normalise()` explicitly.
+3. **Normalisation drift in long sequences.** Every interpolation step accumulates ~1e-16 of error in `|q|`. Over a million-instant trajectory this matters. Renormalisation happens on construction; long-running compositions can call `pose_normalize()` (SQL `poseNormalize`) explicitly.
 4. **Frame composition under non-Cartesian outer frames.** When transforming a WGS-84 ECEF pose to a local-tangent-plane at point P, the orientation must be rotated by the local frame's orientation relative to ECEF, not just translated.
 5. **Mixed conformance classes in `poseset`.** `Pose{Basic-YPR}` and `Pose{Basic-Quaternion}` can represent the same orientation but compare unequal if stored separately. The implementation canonicalises to a single internal form (always quaternion) on input, at the cost of some YPR round-trip noise.
 
@@ -76,7 +150,9 @@ These are GeoPose-specific issues that surface during implementation:
 - **Internal storage canonicalisation: always quaternion.** Convert from YPR on input, decompose to YPR on output. Quaternion-only is simpler and matches GeoPose's recommended interpolation, at the cost of some YPR round-trip noise (typically below 1 degree per round-trip at single-precision angle inputs, well below GeoPose's mandated tolerance).
 - **No external library vendored.** Quaternion math is small enough (~300 LOC at full implementation) to own.
 - **Position-only indexing.** Bounding boxes use position only; orientation is not indexed.
-- **SRID as outer-frame proxy.** The GeoPose JSON boundary accepts SRID 4326 (or 0, treated as geographic).
+- **SRID as outer-frame proxy for the Basic classes.** The GeoPose JSON boundary accepts SRID 4326 and 4979 (or 0, treated as geographic); a Series instead anchors an LTP-ENU frame at its first instant, as the standard requires.
+- **The class follows the data, not a flag.** A single instant emits a Basic document, a sequence a Series, and equal spacing selects Regular over Irregular. Nothing is asked of the caller that the value already determines.
+- **`parameters` carries what the enumerations cannot.** The standard's `TransitionModel` literals do not distinguish step from discrete interpolation, and Requirement 9 leaves `parameters` free, so the exact interpolation is named there — the document stays conformant and the round trip stays lossless.
 
 ## See also
 
