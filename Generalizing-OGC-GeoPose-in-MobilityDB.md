@@ -18,14 +18,39 @@ GeoPose v1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html))
 |---|---|---|---|
 | 1 | Basic-YPR | **Implemented** | `pose_as_geopose(p, 1, …)` / `poseFromGeoPose` |
 | 2 | Basic-Quaternion | **Implemented** | `pose_as_geopose(p, 0, …)`, the default |
-| 3 | Advanced | **Not implemented** | needs a user-supplied `FrameSpecification` inner frame; see *Frame registry* below |
+| 3 | Advanced | **Implemented** | `asGeoPose(pose, 2, …)`, the frame naming the position |
 | 4 | Chain | **Not implemented** | requires `frameChain`, a sequence of nested frames; no MobilityDB value carries one |
 | 5 | Graph | **Not implemented** | requires `frameList` and `transformList`; likewise |
 | 6 | Regular Time Series | **Implemented** | `tpose_as_geopose` / `tpose_from_geopose`, emitted when the instants are equally spaced |
 | 7 | Irregular Time Series | **Implemented** | same pair, emitted otherwise |
 | 8 | Stream | **Implemented** | `tpose_as_geopose_stream_header` / `tpose_as_geopose_stream_element` |
 
-Five of the eight classes are implemented, and all three of the Composite Sequence ones. Every class except Stream is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (78 queries, round-trips and error paths); Stream is exercised from C, for the reason given below.
+Six of the eight classes are implemented: both Basic ones, Advanced, and all three Composite Sequence ones. Every class except Stream is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (78 queries, round-trips and error paths); Stream is exercised from C, for the reason given below.
+
+### The Advanced class
+
+The Advanced class differs from the Basic ones in the frame, not in the pose. Requirement 17, titled *Expression of outer frame*, states that
+
+> The `Advanced.frameSpecification` attribute shall represent an explicit frame specification with the `ExplicitFrameSpec` object
+
+so the frame that varies is the outer one, which is also what the schema advertises. An overview sentence says instead that Basic and Advanced differ in the inner frame; a normative requirement outranks descriptive prose, and the contradiction is the first of the questions below.
+
+The class has no `position` member, so the placement travels in the frame:
+
+```json
+{
+  "frameSpecification": {
+    "authority": "/geopose/1.0",
+    "id": "LTP-ENU",
+    "parameters": "longitude=8&latitude=47&height=1500&crs=EPSG:4979"
+  },
+  "quaternion": { "x": 0, "y": 0, "z": 0.707107, "w": 0.707107 }
+}
+```
+
+The frame written is the LTP-ENU frame at the pose's own position, so the pose sits at the origin of the frame it names and its quaternion is the orientation in that frame, unrotated. The Basic-Quaternion and Advanced documents of one pose then carry the same thing and read back equal, which `103_pose_geopose.test.sql` asserts directly.
+
+Because the standard fixes neither the parameter syntax nor the authority and id vocabulary, the reader is strict where it cannot be sure: a frame no pose can be placed in is reported rather than guessed at, as is a missing coordinate and a tangent point given in a projected CRS. A pose whose position quietly defaulted to the origin would be accepted at the boundary and refused by every operation that followed it.
 
 ### The Stream class
 
@@ -46,8 +71,8 @@ GeoPose 1.0 **already defines** the temporal composite classes, so `tpose` is an
 
 ### What backs the claim
 
-- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 25 of them, spanning the four classes the SQL surface writes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. The six schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency. The two stream schemas join them, and stream documents are validated wherever they appear.
-- **The C library carries its own tests.** `meos/test/geopose_test.c` exercises the two Basic classes, both Series classes, both stream documents and the error paths through the C API, and `meos.yml` compiles and runs it. This matters because the regression tests reach GeoPose only from PostgreSQL, while the C library is what an implementation submission concerns.
+- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 27 of them, spanning the five classes the SQL surface writes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. The six schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency. The two stream schemas join them, and stream documents are validated wherever they appear.
+- **The C library carries its own tests.** `meos/test/geopose_test.c` exercises the two Basic classes, Advanced, both Series classes, both stream documents and the error paths through the C API, and `meos.yml` compiles and runs it. This matters because the regression tests reach GeoPose only from PostgreSQL, while the C library is what an implementation submission concerns.
 
 Three properties of the encoding worth stating plainly, each pinned by that test:
 
@@ -171,7 +196,7 @@ Applying the rule to the points below:
 | Naming an interpolation | two attested literals, unable to separate step from discrete | names it in `parameters` with the Moving Features vocabulary |
 | Time | Requirement 10 fixes Unix milliseconds | Unix milliseconds; MF-JSON keeps its ISO 8601 datetimes |
 | Which frame Advanced makes flexible | overview and Requirement 17 disagree | the requirement wins: `frameSpecification` is the outer frame |
-| Placement in an Advanced document | no `position` member, no parameter grammar | prefers the classes carrying an explicit position — Basic and the Series — whenever the data admits them |
+| Placement in an Advanced document | no `position` member, no parameter grammar | the pose sits at the origin of the frame its `frameSpecification` names |
 | Naming a frame | authority and id unregistered | `EPSG` with the code as id for a registered CRS; the standard's own namespace only for the frames it describes, as `geopose_frames` records them |
 | `integrityCheck` | "no prescribed method of use" | omitted, since any value is uncheckable by another implementation |
 | A pose in a projected CRS | excluded: the outer frame is topocentric | MF-JSON is the encoding for such data; GeoPose requires reprojecting first |
@@ -214,6 +239,30 @@ Any value an implementation writes is uncheckable by another, so the member is o
 so every class, Advanced included, is anchored to a frame on the Earth's surface. Trajectory data is very often held in a projected national or engineering grid, and such a pose has no conformant GeoPose encoding short of reprojecting it, which changes the coordinates. Whether that exclusion is intended is worth confirming, since it decides how much of an existing spatial database can be published as GeoPose.
 
 **7. EPSG 4326 or 4979 for a Basic position?** The Basic position is `{lat, lon, h}`, which is three-dimensional, while the outer frame is described as EPSG 4979. Both codes name the same coordinate values, so both are accepted on input here, and 4326 is what the rest of the pose surface uses.
+
+## A proposal for the Standards Working Group
+
+The questions above are not equally consequential. Six of them an implementer can resolve alone and record, which is what this page does. One cannot be resolved alone at all, because resolving it alone is precisely what breaks interoperability: **`FrameSpecification` is three free-form strings, and every class except the two Basic ones places its pose through one.** An Advanced document, every inner and outer frame of a Series, the frame of a Stream element — each carries its position in a `parameters` string whose syntax the standard does not fix, keyed by an `authority` and an `id` the standard does not register. Two implementations can each satisfy every requirement and every schema, exchange a document, and disagree about where the pose is. No amount of care on either side closes that, because there is nothing to be careful about: the document is conformant under both readings.
+
+What follows is the resolution MobilityDB adopts, offered as a candidate for the standard. It is the smallest thing that closes the gap, and it standardizes what GeoPose 1.0's own encoding examples already do rather than introducing a new convention.
+
+**1. Fix the `parameters` grammar.** A `parameters` string is a query string in the sense of RFC 3986 §3.4: `key=value` pairs joined by `&`. A key is a lowercase ASCII name. A value is either a number in the JSON number grammar or a bracketed comma-separated list of them. This is the form the encoding examples of Clause 9.2 use — `translation=[…]&rotation=[…]` — so the change is to state it normatively, and nothing already written stops being conformant.
+
+**2. Register the frames.** The standard describes two frames and registers neither. A table of three columns closes it:
+
+| authority | id | required parameters |
+|---|---|---|
+| `/geopose/1.0` | `LTP-ENU` | `longitude`, `latitude`, `height`, `crs` |
+| `/geopose/1.0` | `RotateTranslate` | `translation` (3 values), `rotation` (4 values) |
+| `EPSG` | the numeric code | none: the code determines the frame |
+
+with units and ordering fixed alongside: longitude and latitude in degrees, height and translation in metres, translation ordered east, north, up, and the quaternion ordered `w, x, y, z` — the order Requirement 15 already lists a GeoPose quaternion in. Naming a registered CRS as `EPSG` plus its code is the form OGC Moving Features already uses for a named CRS, so an implementation of both standards keeps one vocabulary.
+
+**3. State where an Advanced pose is.** The Advanced class has no `position` member, and the standard does not say what places the pose instead. One sentence resolves it: *an Advanced pose is located at the origin of the frame its `frameSpecification` names.* Under the registered LTP-ENU frame above, that origin is the tangent point the frame's own parameters give, so the placement is read from members the document already carries. This also makes the Advanced and Basic-Quaternion documents of a pose mutually convertible without loss, which is a property worth having in a standard that offers both.
+
+**4. Resolve the outer-versus-inner contradiction in favour of the requirement.** Requirement 17 is titled *Expression of outer frame* and the Advanced schema advertises a flexible outer frame; the Clause 4.2.7/4.2.8 overview sentence says the two classes differ in the inner frame. Whichever reading the SWG intends, the other text should be corrected, since conformance is tested against the requirement while implementers read the overview first.
+
+Points 1 through 3 are implemented and shipping in MobilityDB, and the documents they produce validate against the unmodified normative schemas in continuous integration. That is offered as evidence the proposal is implementable rather than as a claim it is the only possible resolution: an implementation that adopts these four points interoperates with MobilityDB by construction, and one that does not is left where GeoPose 1.0 leaves it, conformant and unable to agree on a position.
 
 ## Hazards
 
