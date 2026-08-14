@@ -31,10 +31,16 @@ The Basic **pose-level** encoding matches the Basic schemas member for member: `
 
 GeoPose 1.0 **already defines** the temporal composite classes, so `tpose` is an *implementation* of Regular and Irregular Time Series rather than an extension beyond the standard. Where MobilityDB genuinely goes further is the algebra over those sequences — bounding boxes, distance, spatial relationships, aggregation and indexing — and `trgeometry`, a pose plus a reference geometry, which the standard does not cover.
 
-### Remaining before a conformance claim is published
+### What backs the claim
 
-- **The emitted documents validate against the normative JSON schemas.** Every GeoPose document the tests emit — 25 of them, spanning all four implemented classes — satisfies the schema of its class as published at <https://schemas.opengis.net/geopose/1.0/schemata/>. What remains is to make that a standing check rather than a measurement, so that an encoding change which breaks conformance fails the build.
-- **No MEOS-side test.** `git ls-tree -r meos/test | grep -i geopose` returns nothing on master — the whole GeoPose surface is covered only through PostgreSQL. The C library is the implementation being submitted, so it should carry its own tests.
+- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 25 of them, spanning all four implemented classes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. The four schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency.
+- **The C library carries its own tests.** `meos/test/geopose_test.c` exercises the two Basic classes, both Series classes and five error paths through the four functions of the C API, and `meos.yml` compiles and runs it. This matters because the regression tests reach GeoPose only from PostgreSQL, while the C library is what an implementation submission concerns.
+
+Three properties of the encoding worth stating plainly, each pinned by that test:
+
+- A Series carries as many poses as the value holds. Poses that are collinear and equally spaced normalise away, so a three-instant fixture of that shape encodes as two.
+- The round trip is not the identity on values. The inner frames of a Series hold a rotation against its outer frame, so a two-dimensional pose comes back three-dimensional; the standard mandates a geographic frame, and the value read back lives in it.
+- What the round trip does preserve is the document, up to eleven digits. The conversion through the geocentric frame and back leaves about a nanometre of floating-point round-off, which a twelfth digit exposes.
 
 ## The composite encoding
 
