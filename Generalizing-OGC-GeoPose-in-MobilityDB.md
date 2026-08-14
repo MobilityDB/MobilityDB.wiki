@@ -141,6 +141,29 @@ Rows 5 and 6 are exactly the `FrameSpecification` pair a Series emits, so the re
 
 The frame *transformation* machinery does exist and is exercised: `transform(pose, srid)` applies the ENU↔ECEF orientation correction, and it is lifted to `tpose` and `poseset` through `pose_transf_pj`.
 
+## Resolving what the standard leaves open
+
+A standard that is silent or self-contradictory on a point still has to be implemented, and the choice made at that point decides whether two implementations interoperate. MobilityDB resolves such a point by a standing rule rather than case by case:
+
+1. **A normative requirement outranks descriptive prose.** Where an overview sentence and a numbered requirement disagree, the requirement is what conformance is tested against.
+2. **Where the standard is silent, the OGC Moving Features answer to the same question is adopted.** Both standards describe moving and positioned data, MobilityDB implements both, and one vocabulary across the two keeps a value that round-trips through either encoding identical.
+3. **Where neither speaks, the choice is recorded here** with its reasoning, so it can be revised as one decision rather than rediscovered.
+
+The rule already has a worked instance. GeoPose fixes time as Unix milliseconds (Requirement 10), which is explicit and needs no resolution, but it does not say how to name an interpolation. Its `TransitionModel` enumeration attests two literals, `interpolate` and `none`, and a step interpolation and a discrete one are both `none` while describing different data. The interpolation is therefore named in `parameters` using the Moving Features vocabulary — `Discrete`, `Step`, `Linear` — the same words `asMFJSON` emits, so a temporal pose written as GeoPose and the same value written as MF-JSON say the same thing, and the GeoPose round trip stays lossless where the two literals alone would lose the distinction.
+
+Applying the rule to the points below:
+
+| Point | What the standard gives | What MobilityDB does |
+|---|---|---|
+| Naming an interpolation | two attested literals, unable to separate step from discrete | names it in `parameters` with the Moving Features vocabulary |
+| Time | Requirement 10 fixes Unix milliseconds | Unix milliseconds; MF-JSON keeps its ISO 8601 datetimes |
+| Which frame Advanced makes flexible | overview and Requirement 17 disagree | the requirement wins: `frameSpecification` is the outer frame |
+| Placement in an Advanced document | no `position` member, no parameter grammar | prefers the classes carrying an explicit position — Basic and the Series — whenever the data admits them |
+| Naming a frame | authority and id unregistered | `EPSG` with the code as id for a registered CRS; the standard's own namespace only for the frames it describes, as `geopose_frames` records them |
+| `integrityCheck` | "no prescribed method of use" | omitted, since any value is uncheckable by another implementation |
+| A pose in a projected CRS | excluded: the outer frame is topocentric | MF-JSON is the encoding for such data; GeoPose requires reprojecting first |
+| EPSG 4326 or 4979 | position is `{lat, lon, h}`, frame described as 4979 | accepts both, emits 4326 |
+
 ## Questions for the GeoPose Standards Working Group
 
 These are points where GeoPose 1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html)) is ambiguous, silent, or under-specified for interoperability, found while implementing it. Each is quoted from the standard so it can be taken to the SWG as it stands. They are questions rather than defect claims: several may have answers the document leaves implicit.
