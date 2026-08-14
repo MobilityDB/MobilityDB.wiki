@@ -25,7 +25,7 @@ GeoPose v1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html))
 | 7 | Irregular Time Series | **Implemented** | same pair, emitted otherwise |
 | 8 | Stream | **Implemented** | `tpose_as_geopose_stream_header` / `tpose_as_geopose_stream_element` |
 
-Six of the eight classes are implemented: both Basic ones, Advanced, and all three Composite Sequence ones. Every class except Stream is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (78 queries, round-trips and error paths); Stream is exercised from C, for the reason given below.
+Six of the eight classes are implemented: both Basic ones, Advanced, and all three Composite Sequence ones. Every class except Stream is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (91 queries, round-trips and error paths); Stream is exercised from C, for the reason given below.
 
 ### The Advanced class
 
@@ -71,7 +71,7 @@ GeoPose 1.0 **already defines** the temporal composite classes, so `tpose` is an
 
 ### What backs the claim
 
-- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 27 of them, spanning the five classes the SQL surface writes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. The six schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency. The two stream schemas join them, and stream documents are validated wherever they appear.
+- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 27 of them, spanning the five classes the SQL surface writes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. The seven schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency. The two stream schemas join them, and stream documents are validated wherever they appear.
 - **The C library carries its own tests.** `meos/test/geopose_test.c` exercises the two Basic classes, Advanced, both Series classes, both stream documents and the error paths through the C API, and `meos.yml` compiles and runs it. This matters because the regression tests reach GeoPose only from PostgreSQL, while the C library is what an implementation submission concerns.
 
 Three properties of the encoding worth stating plainly, each pinned by that test:
