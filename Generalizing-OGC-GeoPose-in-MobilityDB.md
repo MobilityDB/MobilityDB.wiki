@@ -19,13 +19,26 @@ GeoPose v1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html))
 | 1 | Basic-YPR | **Implemented** | `pose_as_geopose(p, 1, …)` / `poseFromGeoPose` |
 | 2 | Basic-Quaternion | **Implemented** | `pose_as_geopose(p, 0, …)`, the default |
 | 3 | Advanced | **Not implemented** | needs a user-supplied `FrameSpecification` inner frame; see *Frame registry* below |
-| 4 | Chain | **Not implemented** | — |
-| 5 | Graph | **Not implemented** | — |
+| 4 | Chain | **Not implemented** | requires `frameChain`, a sequence of nested frames; no MobilityDB value carries one |
+| 5 | Graph | **Not implemented** | requires `frameList` and `transformList`; likewise |
 | 6 | Regular Time Series | **Implemented** | `tpose_as_geopose` / `tpose_from_geopose`, emitted when the instants are equally spaced |
 | 7 | Irregular Time Series | **Implemented** | same pair, emitted otherwise |
-| 8 | Stream | **Not implemented** | open-ended; MobilityDB's expandable append path is the natural carrier |
+| 8 | Stream | **Implemented** | `tpose_as_geopose_stream_header` / `tpose_as_geopose_stream_element` |
 
-Every class marked implemented is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (78 queries, round-trips and error paths).
+Five of the eight classes are implemented, and all three of the Composite Sequence ones. Every class except Stream is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (78 queries, round-trips and error paths); Stream is exercised from C, for the reason given below.
+
+### The Stream class
+
+A stream carries the frames of an Irregular Series but states neither how many poses there are nor when they end, since more may arrive. The standard writes it as two documents with a schema each — a `StreamHeader` that *"appears once at the beginning of a stream"*, carrying the transition model of Requirement 35 and the outer frame of Requirement 34, and a `StreamElement` holding *"the repeated information streamed at irregular times"* as Requirement 36 asks:
+
+```c
+char *tpose_as_geopose_stream_header(const Temporal *temp, int precision);
+char *tpose_as_geopose_stream_element(const Temporal *temp, const TInstant *inst, int precision);
+```
+
+Neither function takes an anchor and there is no encoder object to create, thread and release. Both documents are written from the temporal pose, which anchors the outer frame at its first instant, so a producer accumulating with `temporal_append_tinstant` writes a header and elements that speak of the same tangent point while holding nothing else between calls. The value carries the state, as it already does for the append that builds it.
+
+The two documents are written through the C API alone, since a stream is emitted a piece at a time by a producer rather than returned by a query. `meos/test/geopose_test.c` covers the header for the members it carries and for the counts and bounds it does not, an element for every instant of a sequence, the first element for the identity translation that places it at the tangent point, and both entry points for the planar value they reject.
 
 The Basic **pose-level** encoding matches the Basic schemas member for member: `position`/`lat`/`lon`/`h`, `quaternion`/`x`/`y`/`z`/`w` and `angles`/`yaw`/`pitch`/`roll`.
 
@@ -33,8 +46,8 @@ GeoPose 1.0 **already defines** the temporal composite classes, so `tpose` is an
 
 ### What backs the claim
 
-- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 25 of them, spanning all four implemented classes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. The four schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency.
-- **The C library carries its own tests.** `meos/test/geopose_test.c` exercises the two Basic classes, both Series classes and five error paths through the four functions of the C API, and `meos.yml` compiles and runs it. This matters because the regression tests reach GeoPose only from PostgreSQL, while the C library is what an implementation submission concerns.
+- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 25 of them, spanning the four classes the SQL surface writes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. The six schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency. The two stream schemas join them, and stream documents are validated wherever they appear.
+- **The C library carries its own tests.** `meos/test/geopose_test.c` exercises the two Basic classes, both Series classes, both stream documents and the error paths through the C API, and `meos.yml` compiles and runs it. This matters because the regression tests reach GeoPose only from PostgreSQL, while the C library is what an implementation submission concerns.
 
 Three properties of the encoding worth stating plainly, each pinned by that test:
 
