@@ -137,9 +137,47 @@ Rows 5 and 6 are exactly the `FrameSpecification` pair a Series emits, so the re
 
 **Not wired:** no C code reads `geopose_frames` — `git grep geopose_frames -- meos/src mobilitydb/src` returns nothing on master. The frames the encoder needs today are fixed by the standard rather than chosen by the user: the Basic classes mandate a geographic outer frame, which the SRID carries, and a Series outer frame is LTP-ENU anchored at the first instant. So the encoder builds its `FrameSpecification` from constants and the registry stays informational.
 
-**Future:** the registry becomes load-bearing at the Advanced class (3), where the inner frame is a user-supplied `FrameSpecification` rather than a fixed one. Its `authority` and `code` columns are already the `authority` and `id` of the normative schemas, so an Advanced encoder resolves a frame through this catalog instead of through new syntax.
+**Future:** the registry becomes load-bearing at the Advanced class (3), whose `frameSpecification` an implementation supplies rather than derives. Its `authority` and `code` columns are already the `authority` and `id` of the normative schemas, so an Advanced encoder resolves a frame through this catalog instead of through new syntax. Which frame that member names — the outer one or the inner one — is question 1 below, and the answer decides what the registry has to hold.
 
 The frame *transformation* machinery does exist and is exercised: `transform(pose, srid)` applies the ENU↔ECEF orientation correction, and it is lifted to `tpose` and `poseset` through `pose_transf_pj`.
+
+## Questions for the GeoPose Standards Working Group
+
+These are points where GeoPose 1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html)) is ambiguous, silent, or under-specified for interoperability, found while implementing it. Each is quoted from the standard so it can be taken to the SWG as it stands. They are questions rather than defect claims: several may have answers the document leaves implicit.
+
+**1. Does the Advanced class make the outer frame flexible, or the inner one?** The overview says the inner:
+
+> The Basic and Advanced Targets share in the use of an EPSG 4979/3D WGS-84 outer frame (Clause 4.2.7) but differ in the level of options and flexibility in specification of the inner frame (Clause 4.2.8).
+
+The normative requirement says the outer. Requirement 17 is titled *Expression of outer frame*:
+
+> The `Advanced.frameSpecification` attribute shall represent an explicit frame specification with the `ExplicitFrameSpec` object.
+
+and the Advanced schema describes itself as *"Advanced GeoPose allowing flexible outer frame specification, quaternion orientation, and valid time"*. Requirement 18 is titled *Expression of inner frame* while its statement constrains `Advanced.quaternion`. The two readings differ on whether an Advanced pose may sit in a frame other than EPSG 4979, which decides whether the class is usable for data held in another reference system.
+
+**2. An Advanced document carries no position, and the syntax of `parameters` is not fixed.** `GeoPose.Advanced.Schema.json` requires `frameSpecification` and `quaternion`, with `validTime` optional; there is no `position` member. The placement therefore travels inside `FrameSpecification.parameters`, which Requirement 9 governs only as:
+
+> The `FrameSpecification.parameter` attribute SHALL contain all parameters needed for the corresponding authority and ID.
+
+Since the standard fixes neither the parameter syntax nor the authority/ID vocabulary, two conformant implementations can exchange an Advanced document and disagree on where the pose is. A normative parameter grammar, or a registry of authority/ID values with their parameter sets, would close this.
+
+**3. The authority and ID vocabulary is unregistered.** Requirement 7 asks the authority to *"uniquely specify a source of reference frame specifications"* and Requirement 8 asks the ID to uniquely define a frame within it, but the standard registers no values, and none of the four normative JSON schemas constrains them — `FrameSpecification` is three free-form strings. `LTP-ENU` is described in the prose (Annex D.24); `RotateTranslate` appears only inside the schema listings of the document, not in normative text. An implementation composing a Series must therefore invent both the authority and the frame IDs, and no two implementations will agree by construction.
+
+**4. `integrityCheck` has no defined method, by the standard's own statement.**
+
+> NOTE The `integrityCheck` attributes in the `SeriesHeader` and `SeriesTrailer` classes are defined as strings and have no prescribed method of use in GeoPose 1.0.
+
+Any value an implementation writes is uncheckable by another, so the member is omitted here. A named digest over a defined serialization would make it usable.
+
+**5. Which transition models exist, and does the enumeration bind the Series headers?** Requirement 35 names the enumeration only for the stream header — *"Expression of transition model in StreamHeader … shall have a value that is an instance of the TransitionModel enumeration"* — while the Regular and Irregular Series schemas also carry a `transitionModel`. The literals attested by the encoding examples, `interpolate` and `none`, also cannot separate a step interpolation from a discrete one, both of which estimate nothing between poses yet describe different data. The exact interpolation is named in `parameters` here so the round trip stays lossless.
+
+**6. A topocentric outer frame excludes data held in a projected CRS.** A GeoPose is defined as a
+
+> pose whose associated outer frame … is a topocentric frame … related to the ephemeris object planet Earth
+
+so every class, Advanced included, is anchored to a frame on the Earth's surface. Trajectory data is very often held in a projected national or engineering grid, and such a pose has no conformant GeoPose encoding short of reprojecting it, which changes the coordinates. Whether that exclusion is intended is worth confirming, since it decides how much of an existing spatial database can be published as GeoPose.
+
+**7. EPSG 4326 or 4979 for a Basic position?** The Basic position is `{lat, lon, h}`, which is three-dimensional, while the outer frame is described as EPSG 4979. Both codes name the same coordinate values, so both are accepted on input here, and 4326 is what the rest of the pose surface uses.
 
 ## Hazards
 
