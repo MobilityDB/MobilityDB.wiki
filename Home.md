@@ -34,6 +34,10 @@ Design notes describe the current architecture of specific design decisions.
 
 * [tpcbox vs stbox](Design-note-stbox-vs-tpcbox) — why the pgPointCloud bounding box is a distinct type from STBox.
 
+## Standards
+
+* [Standards conformance in MobilityDB](Standards-Conformance-in-MobilityDB) — the stance on ambiguity in a standard, and the state of each one MobilityDB implements or extends.
+
 ## Community proposals
 
 * [RFCs and Community Proposals](RFCs-and-Community-Proposals) — Request for Comments documents for ecosystem-level proposals.
