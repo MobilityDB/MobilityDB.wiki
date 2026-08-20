@@ -14,18 +14,24 @@ The 3D form is a position plus unit quaternion in Hamilton convention (W, X, Y, 
 
 GeoPose v1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html)) defines **eight** conformance classes, one per standardization target (Clause 2.2), each with a normative JSON schema under <https://schemas.opengis.net/geopose/1.0/schemata/>.
 
-| # | Conformance class | Status in MobilityDB | Evidence |
-|---|---|---|---|
-| 1 | Basic-YPR | **Implemented** | `pose_as_geopose(p, 1, …)` / `poseFromGeoPose` |
-| 2 | Basic-Quaternion | **Implemented** | `pose_as_geopose(p, 0, …)`, the default |
-| 3 | Advanced | **Implemented** | `asGeoPose(pose, 2, …)`, the frame naming the position |
-| 4 | Chain | **Not implemented** | requires `frameChain`, a sequence of nested frames; no MobilityDB value carries one |
-| 5 | Graph | **Not implemented** | requires `frameList` and `transformList`; likewise |
-| 6 | Regular Time Series | **Implemented** | `tpose_as_geopose` / `tpose_from_geopose`, emitted when the instants are equally spaced |
-| 7 | Irregular Time Series | **Implemented** | same pair, emitted otherwise |
-| 8 | Stream | **Implemented** | `tpose_as_geopose_stream_header` / `tpose_as_geopose_stream_element` |
+What certifies a claim against those classes is the [OGC GeoPose 1.0 conformance test suite](https://cite.opengeospatial.org/teamengine/about/geopose10/1.0/site/), and two of its properties shape what a claim can say.
 
-Six of the eight classes are implemented: both Basic ones, Advanced, and all three Composite Sequence ones. Every class except Stream is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (91 queries, round-trips and error paths); Stream is exercised from C, for the reason given below.
+**Every class is optional.** The suite designates none as mandatory, so an implementation demonstrates whichever subset it implements. A claim over part of the standard is a complete claim over that part, not a partial grade.
+
+**The suite tests seven of the eight classes.** It runs Basic-YPR (Annex A.5.2), Basic-Quaternion in its permissive form (A.5.3), Advanced (A.5.4), Graph (A.5.5), Chain (A.5.6), Regular Series (A.5.7) and Stream (A.5.9). There is no A.5.8, so Irregular Series is a normative class with no test to pass. A submission supplies a landing page and one sample document per claimed class, under the keys `basicypr`, `basicquaternion`, `advanced`, `chain`, `graph`, `seriesregular`, `streamelement`, `streamheader` and `streamrecord`.
+
+| # | Conformance class | Test suite | Status in MobilityDB | Evidence |
+|---|---|---|---|---|
+| 1 | Basic-YPR | A.5.2 | **Implemented** | `pose_as_geopose(p, 1, …)` / `poseFromGeoPose` |
+| 2 | Basic-Quaternion | A.5.3, permissive | **Implemented** | `pose_as_geopose(p, 0, …)`, the default |
+| 3 | Advanced | A.5.4 | **Implemented** | `asGeoPose(pose, 2, …)`, the frame naming the position |
+| 4 | Chain | A.5.6 | **Not implemented** | `{validTime, outerFrame, frameChain}` — an ordered chain of nested frames, which no MobilityDB value carries |
+| 5 | Graph | A.5.5 | **Not implemented** | `{validTime, frameList, transformList}` — the same missing value in its general form |
+| 6 | Regular Time Series | A.5.7 | **Implemented** | `tpose_as_geopose` / `tpose_from_geopose`, emitted when the instants are equally spaced |
+| 7 | Irregular Time Series | none | **Implemented** | same pair, emitted otherwise; schema-validated in CI, with no suite test to certify it |
+| 8 | Stream | A.5.9 | **Header and element** | `tpose_as_geopose_stream_header` / `tpose_as_geopose_stream_element`; the suite also asks for a whole-stream document |
+
+Six of the eight classes are implemented: both Basic ones, Advanced, and all three Composite Sequence ones. Four of them — the two Basic classes, Advanced and Regular Series — are testable by the suite as they stand. Every class except Stream is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (91 queries, round-trips and error paths); Stream is exercised from C, for the reason given below.
 
 ### The Advanced class
 
@@ -52,6 +58,12 @@ The frame written is the LTP-ENU frame at the pose's own position, so the pose s
 
 Because the standard fixes neither the parameter syntax nor the authority and id vocabulary, the reader is strict where it cannot be sure: a frame no pose can be placed in is reported rather than guessed at, as is a missing coordinate and a tangent point given in a projected CRS. A pose whose position quietly defaulted to the origin would be accepted at the boundary and refused by every operation that followed it.
 
+### The Chain and Graph classes
+
+Neither class carries a quaternion or a position. A Chain is `{validTime, outerFrame, frameChain}` with at least two frames in the chain; a Graph is `{validTime, frameList, transformList}`, where a `FrameTransformPair` requires only `link`, an array of integers indexing the frame list. Every placement travels in the same `FrameSpecification` triple of authority, id and parameters that a Series inner frame and an Advanced document already use, so the encoding is close to what MobilityDB emits.
+
+What the two classes need is a *value*. A chain composes frames by nesting — a sensor on a gimbal on a vehicle — which is a kinematic relation rather than a temporal one, so neither `tpose`, which is ordered by time, nor `poseset`, which is unordered, expresses it. The cost of these classes is the type, not the encoder, and the question they raise is whether MobilityDB wants an ordered composition of poses as a concept of its own.
+
 ### The Stream class
 
 A stream carries the frames of an Irregular Series but states neither how many poses there are nor when they end, since more may arrive. The standard writes it as two documents with a schema each — a `StreamHeader` that *"appears once at the beginning of a stream"*, carrying the transition model of Requirement 35 and the outer frame of Requirement 34, and a `StreamElement` holding *"the repeated information streamed at irregular times"* as Requirement 36 asks:
@@ -63,7 +75,9 @@ char *tpose_as_geopose_stream_element(const Temporal *temp, const TInstant *inst
 
 Neither function takes an anchor and there is no encoder object to create, thread and release. Both documents are written from the temporal pose, which anchors the outer frame at its first instant, so a producer accumulating with `temporal_append_tinstant` writes a header and elements that speak of the same tangent point while holding nothing else between calls. The value carries the state, as it already does for the append that builds it.
 
-The two documents are written through the C API alone, since a stream is emitted a piece at a time by a producer rather than returned by a query. `meos/test/geopose_test.c` covers the header for the members it carries and for the counts and bounds it does not, an element for every instant of a sequence, the first element for the identity translation that places it at the tangent point, and both entry points for the planar value they reject.
+The standard also defines the stream as one document, `{header, streamElements}`, in `GeoPose.Composite.Sequence.Stream.Schema.json`, which is what the test suite's `streamrecord` key asks for. That composite has no entry point of its own: the surface is the two incremental functions above.
+
+The two incremental documents are written through the C API alone, since a stream is emitted a piece at a time by a producer rather than returned by a query. `meos/test/geopose_test.c` covers the header for the members it carries and for the counts and bounds it does not, an element for every instant of a sequence, the first element for the identity translation that places it at the tangent point, and both entry points for the planar value they reject.
 
 The Basic **pose-level** encoding matches the Basic schemas member for member: `position`/`lat`/`lon`/`h`, `quaternion`/`x`/`y`/`z`/`w` and `angles`/`yaw`/`pitch`/`roll`.
 
@@ -71,7 +85,11 @@ GeoPose 1.0 **already defines** the temporal composite classes, so `tpose` is an
 
 ### What backs the claim
 
-- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 27 of them, spanning the five classes the SQL surface writes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. The seven schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency. The two stream schemas join them, and stream documents are validated wherever they appear.
+- **The emitted documents are validated against the normative JSON schemas, in CI.** `tools/scripts/check_geopose_conformance.py` reads every GeoPose document the regression tests emit — 27 of them, spanning the five classes the SQL surface writes — and validates each against the schema of its class. The `geopose_conformance_check` job of `check-code.yml` runs it, so an encoding change that breaks conformance fails the build rather than going unnoticed. Seven schemas are held unmodified under `mobilitydb/test/pose/schemas/`, with the OGC Software Notice beside them and their digests recorded, so the check needs neither a network nor a third-party dependency. The two stream schemas are among them, and stream documents are validated wherever they appear.
+
+The OGC repository publishes thirteen. The six not held here are `Basic.Euler`, `Basic.Strict_Quaternion`, `Composite.Chain`, `Composite.Graph`, `Composite.Sequence.Stream` and `Composite.Sequence.Stream.Header`. Two describe classes MobilityDB does not implement; the others describe documents it does emit or could validate against.
+
+One of them is worth stating precisely. `Basic.Strict_Quaternion` sets `additionalProperties: false` over exactly `position` and `quaternion`. A static pose emits that pair and nothing else, so it satisfies the strict schema as well as the permissive one; a temporal instant additionally carries `validTime` and satisfies the permissive schema alone. The suite tests the permissive form, so a claim should name which form it is made against.
 - **The C library carries its own tests.** `meos/test/geopose_test.c` exercises the two Basic classes, Advanced, both Series classes, both stream documents and the error paths through the C API, and `meos.yml` compiles and runs it. This matters because the regression tests reach GeoPose only from PostgreSQL, while the C library is what an implementation submission concerns.
 
 Three properties of the encoding worth stating plainly, each pinned by that test:
@@ -156,7 +174,7 @@ On output the position is always emitted as `{lat, lon, h}` with `h` defaulting 
 
 The Basic conformance classes mandate a geographic outer frame. Both WGS-84 geographic codes are accepted — **4326** (2D) and **4979** (3D) — as is unknown SRID, treated as geographic; projected SRIDs are rejected at the conversion boundary with *"GeoPose JSON requires a WGS-84 geographic SRID (4326 or 4979)"*. A GeoPose position is `{lat, lon, h}`, so 4979 is the code that describes it, while 4326 is what the rest of the pose surface uses and is what a document emits. The coordinate values are identical under either, so the two round-trip to the same document — which `103_pose_geopose.test.sql` asserts directly. Use the WKT or WKB I/O for projected coordinates.
 
-Test coverage lives in `mobilitydb/test/pose/queries/103_pose_geopose.test.sql`: 78 queries covering the Basic round-trips (Basic-Quaternion, its YPR view, yaw-only, all three angles, identity quaternion, 2D pose), the Regular and Irregular Series round-trips including a sequence set, precision-independence of the round trip, the 4326/4979 equivalence, and the error paths through PostgreSQL's exception system. `107_geopose_frames.test.sql` covers the frame registry.
+Test coverage lives in `mobilitydb/test/pose/queries/103_pose_geopose.test.sql`: 91 queries covering the Basic round-trips (Basic-Quaternion, its YPR view, yaw-only, all three angles, identity quaternion, 2D pose), the Regular and Irregular Series round-trips including a sequence set, precision-independence of the round trip, the 4326/4979 equivalence, and the error paths through PostgreSQL's exception system. `107_geopose_frames.test.sql` covers the frame registry.
 
 ## Frame registry
 
@@ -222,7 +240,7 @@ and the Advanced schema describes itself as *"Advanced GeoPose allowing flexible
 
 Since the standard fixes neither the parameter syntax nor the authority/ID vocabulary, two conformant implementations can exchange an Advanced document and disagree on where the pose is. A normative parameter grammar, or a registry of authority/ID values with their parameter sets, would close this.
 
-**3. The authority and ID vocabulary is unregistered.** Requirement 7 asks the authority to *"uniquely specify a source of reference frame specifications"* and Requirement 8 asks the ID to uniquely define a frame within it, but the standard registers no values, and none of the four normative JSON schemas constrains them — `FrameSpecification` is three free-form strings. `LTP-ENU` is described in the prose (Annex D.24); `RotateTranslate` appears only inside the schema listings of the document, not in normative text. An implementation composing a Series must therefore invent both the authority and the frame IDs, and no two implementations will agree by construction.
+**3. The authority and ID vocabulary is unregistered.** Requirement 7 asks the authority to *"uniquely specify a source of reference frame specifications"* and Requirement 8 asks the ID to uniquely define a frame within it, but the standard registers no values, and no normative JSON schema constrains them — `FrameSpecification` is three free-form strings. `LTP-ENU` is described in the prose (Annex D.24); `RotateTranslate` appears only inside the schema listings of the document, not in normative text. An implementation composing a Series must therefore invent both the authority and the frame IDs, and no two implementations will agree by construction.
 
 **4. `integrityCheck` has no defined method, by the standard's own statement.**
 
@@ -240,9 +258,13 @@ so every class, Advanced included, is anchored to a frame on the Earth's surface
 
 **7. EPSG 4326 or 4979 for a Basic position?** The Basic position is `{lat, lon, h}`, which is three-dimensional, while the outer frame is described as EPSG 4979. Both codes name the same coordinate values, so both are accepted on input here, and 4326 is what the rest of the pose surface uses.
 
+**8. A normative conformance class has no test to pass.** The conformance test suite implements seven classes — Basic-YPR (A.5.2), Basic-Quaternion permissive (A.5.3), Advanced (A.5.4), Graph (A.5.5), Chain (A.5.6), Regular Series (A.5.7) and Stream (A.5.9). Irregular Time Series, a class of the standard with a normative schema of its own, has no annex and no test. An implementation of it therefore has no route to certification, and a claim that names it rests on schema validation alone. Either the class needs a test or the standard needs to say that it is not separately certifiable.
+
+**9. Two published schemas describe incompatible stream headers.** `GeoPose.Composite.Sequence.StreamHeader.Schema.json` requires `transitionModel` and `outerFrame`, with `transitionModel` an object of authority, id and parameters — the same shape the composite `GeoPose.Composite.Sequence.Stream.Schema.json` gives it. `GeoPose.Composite.Sequence.Stream.Header.Schema.json`, a separate file in the same directory, requires only `transitionModel` and types it as a bare string. A header conforming to one fails the other. Which of the two is normative decides what a stream producer writes.
+
 ## A proposal for the Standards Working Group
 
-The questions above are not equally consequential. Six of them an implementer can resolve alone and record, which is what this page does. One cannot be resolved alone at all, because resolving it alone is precisely what breaks interoperability: **`FrameSpecification` is three free-form strings, and every class except the two Basic ones places its pose through one.** An Advanced document, every inner and outer frame of a Series, the frame of a Stream element — each carries its position in a `parameters` string whose syntax the standard does not fix, keyed by an `authority` and an `id` the standard does not register. Two implementations can each satisfy every requirement and every schema, exchange a document, and disagree about where the pose is. No amount of care on either side closes that, because there is nothing to be careful about: the document is conformant under both readings.
+The questions above are not equally consequential. Most an implementer resolves alone and records, which is what this page does; questions 8 and 9 are for the working group because only it can answer them. One cannot be resolved alone at all, because resolving it alone is precisely what breaks interoperability: **`FrameSpecification` is three free-form strings, and every class except the two Basic ones places its pose through one.** An Advanced document, every inner and outer frame of a Series, the frame of a Stream element — each carries its position in a `parameters` string whose syntax the standard does not fix, keyed by an `authority` and an `id` the standard does not register. Two implementations can each satisfy every requirement and every schema, exchange a document, and disagree about where the pose is. No amount of care on either side closes that, because there is nothing to be careful about: the document is conformant under both readings.
 
 What follows is the resolution MobilityDB adopts, offered as a candidate for the standard. It is the smallest thing that closes the gap, and it standardizes what GeoPose 1.0's own encoding examples already do rather than introducing a new convention.
 
