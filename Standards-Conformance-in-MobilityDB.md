@@ -39,17 +39,20 @@ rests on.
 
 **Extending a standard binds harder than implementing one.** Where MobilityDB
 adds to someone else's format rather than merely reading it, the extension is
-additive by construction: a file or document that carries the extension is still
-a conformant instance of the base standard, and a consumer that knows nothing of
-the extension reads it unchanged. An extension that requires its own reader is a
-fork, not an extension.
+additive by construction: it never invalidates an instance of the base standard,
+never redefines what that standard defines, and a consumer knowing nothing of
+the extension reads what it always read. An extension needing its own reader is
+a fork. What the rule does *not* demand is that every artefact carrying the
+extension also be an instance of the base standard — an extension describing
+something the base standard has no vocabulary for composes with it rather than
+being it.
 
 ## The ledger
 
 | Standard | What MobilityDB does with it | State |
 |---|---|---|
 | [OGC GeoPose v1.0](Generalizing-OGC-GeoPose-in-MobilityDB) | implements; `pose`, `poseset`, `tpose` | six of eight conformance classes; five certifiable against the OGC test suite |
-| [GeoParquet](https://geoparquet.org/) | extends, as TemporalParquet | files carry a `temporal` key beside GeoParquet's `geo`; the covering columns align to `covering.bbox` |
+| [GeoParquet](https://geoparquet.org/) | composes with it, as TemporalParquet | a `temporal` key sits beside `geo` and never disturbs it; the temporal covering mirrors `covering.bbox` and adds `tmin`/`tmax` |
 | OGC Moving Features / MF-JSON | implements | the vocabulary rule 2 above defers to |
 
 ## OGC GeoPose
@@ -84,24 +87,48 @@ That temporal pair is what TemporalParquet proposes to GeoParquet: a `covering`
 whose bounds span time as well as space. It is additive — a consumer reading
 only `covering.bbox` sees exactly the GeoParquet 1.1 structure it expects.
 
-**The compliance rule this page holds the format to.** A TemporalParquet file
-that carries geometry is a GeoParquet file: it carries the `geo` key, with its
-columns and encoding as GeoParquet defines them, and adds `temporal` beside it.
-Full compliance with the base standard is the default rather than an option a
-writer may take, because the value of modelling the format on GeoParquet is that
-GeoParquet's readers work.
+**The claim is composition, not identity.** TemporalParquet does not claim to be
+GeoParquet, and it does not need to. The two describe different things — a
+column of geometries, and a column of values that vary over time — so they sit
+in the relation MobilityDB has to PostGIS: a user keeps their geometry columns
+and the tools that read them, adds temporal columns beside them, and neither
+changes. GeoParquet sanctions this directly, since *"additional
+implementation-specific fields (e.g. library name) MAY be present, and readers
+should be robust in ignoring those"*, with GDAL's `gdal:schema` as the
+precedent. The layering is the type algebra's: TemporalParquet is to GeoParquet
+what `Temporal<T>` is to `T`.
 
-**Where the specification stands against that rule.** The
+What that claim owes, and what makes it checkable rather than asserted, is three
+guarantees the
 [conformance criteria](https://github.com/MobilityDB/MobilityLakehouse/blob/main/spec/conformance.md)
-state that a file *"may carry additional columns and GeoParquet's `geo` key; they
-do not affect conformance"* — permitting the `geo` key rather than requiring it
-of a file that carries geometry. Two further points are open in the same place:
-the covering columns are materialised as primitive table columns, and whether
-they are *also* declared through the `geo` key's `covering.bbox` member decides
-whether a GeoParquet reader recognises them; and the geometry leaves of the
-column encodings are structurally GeoArrow points without being declared as
-such. Closing all three is what turns "modelled on GeoParquet" into "is
-GeoParquet, extended".
+state:
+
+- **Non-interference** — a valid GeoParquet file that gains a `temporal` key and
+  covering columns is still a valid GeoParquet file, read the same way by the
+  same tools.
+- **No shadowing** — `temporal` never writes inside `geo`, redefines nothing
+  GeoParquet defines, and names no column GeoParquet names.
+- **Additivity** — a reader ignoring `temporal` loses nothing it had.
+
+`tools/check_geoparquet_noninterference.py` in that repository holds a file to
+the two of them that a file can satisfy on its own.
+
+**What the format deliberately does not do** is make every file qualify as
+GeoParquet by materialising a geometry column derived from its trajectories.
+That duplicates what the temporal value already holds and obliges every writer
+to keep the duplicate consistent, for a label — the same reason MobilityDB does
+not shadow every `tgeompoint` with a `geometry` column so that a table can be
+called a PostGIS table. A file whose columns are all `tint` or `tfloat` has
+nothing spatial in it and is not a GeoParquet file, correctly.
+
+**The candidate resolution offered to GeoParquet** follows from where the time
+bounds live. `covering` is a member of a *geometry* column's metadata and holds
+a mapping from each bound to the column carrying it, so a temporal column
+declares its covering in `temporal` using that same shape, with `tmin` and
+`tmax` beside the spatial bounds. Lifting those two names into GeoParquet's own
+`covering.bbox` would make a spatial-and-temporal pruning predicate expressible
+in GeoParquet itself — additive, compatible with every file already written, and
+already implemented.
 
 ## Related
 
