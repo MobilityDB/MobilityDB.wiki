@@ -14,11 +14,11 @@ The 3D form is a position plus unit quaternion in Hamilton convention (W, X, Y, 
 
 GeoPose v1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html)) defines **eight** conformance classes, one per standardization target (Clause 2.2), each with a normative JSON schema under <https://schemas.opengis.net/geopose/1.0/schemata/>.
 
-What certifies a claim against those classes is the [OGC GeoPose 1.0 conformance test suite](https://cite.opengeospatial.org/teamengine/about/geopose10/1.0/site/), and two of its properties shape what a claim can say.
+What certifies a claim against those classes is the [OGC GeoPose 1.0 conformance test suite](https://cite.opengeospatial.org/teamengine/about/geopose10/1.0/site/), whose sources and reference data are at [opengeospatial/ets-geopose10](https://github.com/opengeospatial/ets-geopose10). Two of its properties shape what a claim can say.
 
 **Every class is optional.** The suite designates none as mandatory, so an implementation demonstrates whichever subset it implements. A claim over part of the standard is a complete claim over that part, not a partial grade.
 
-**The suite tests seven of the eight classes.** It runs Basic-YPR (Annex A.5.2), Basic-Quaternion in its permissive form (A.5.3), Advanced (A.5.4), Graph (A.5.5), Chain (A.5.6), Regular Series (A.5.7) and Stream (A.5.9). There is no A.5.8, so Irregular Series is a normative class with no test to pass. A submission supplies a landing page and one sample document per claimed class, under the keys `basicypr`, `basicquaternion`, `advanced`, `chain`, `graph`, `seriesregular`, `streamelement`, `streamheader` and `streamrecord`.
+**The suite tests seven of the eight classes.** It runs Basic-YPR (Annex A.5.2), Basic-Quaternion in its permissive form (A.5.3), Advanced (A.5.4), Graph (A.5.5), Chain (A.5.6), Regular Series (A.5.7) and Stream (A.5.9). There is no A.5.8, so Irregular Series is a normative class with no test to pass. A submission supplies a landing page and one sample document per claimed class, under the keys `basicypr`, `basicquaternion`, `advanced`, `chain`, `graph`, `seriesregular`, `streamelement`, `streamheader` and `streamrecord`. The last of those is the stream written whole: the suite's `StreamRecord` fixture runs conformance test A.47, *Verify Stream Record conformance to JSON schema*, and its reference document `sample10_StreamRecord.json` is a `header` beside a `streamElements` array — the composite `GeoPose.Composite.Sequence.Stream.Schema.json` form, which `asGeoPoseStream` writes.
 
 | # | Conformance class | Test suite | Status in MobilityDB | Evidence |
 |---|---|---|---|---|
@@ -220,6 +220,16 @@ Applying the rule to the points below:
 | A pose in a projected CRS | excluded: the outer frame is topocentric | MF-JSON is the encoding for such data; GeoPose requires reprojecting first |
 | EPSG 4326 or 4979 | position is `{lat, lon, h}`, frame described as 4979 | accepts both, emits 4326 |
 
+## What the suite's own reference data settles
+
+The test suite ships a sample document per class, and they answer from practice two of the questions the standard leaves open in text.
+
+**The parameter grammar is the query string this page proposes.** Every sample writes `parameters` as `key=value` pairs joined by `&` — `longitude=-122.0000000&latitude=48.0000000&height=0.000` for a tangent point, `translation=[0.0, 0.0, 0.0]&rotation=[0.69291, 0.69291, 0.14097, 0.14097]` for a rigid transform — under the authority `/geopose/1.0`. That is the form proposed below, so the proposal describes what the reference data already does rather than introducing a convention.
+
+**The frame vocabulary is not consistent, even there.** `sample10_StreamRecord.json` names its frames `LTP-ENU` and `RotateTranslate`; `sample5_Chain.json` and `sample6_Graph.json` name the same two frames `/Extrinsic/LTP-ENU` and `/Intrinsic/Translate-Rotate`. One reference document calls a rigid transform `RotateTranslate` and another calls it `Translate-Rotate`, which differ in the order the operations are named as well as in spelling. Since `FrameSpecification.id` is a free-form string that no schema constrains, every one of these is conformant, and no two implementations agree by construction. MobilityDB writes `LTP-ENU` and `RotateTranslate`, the pair the Stream sample uses.
+
+MobilityDB's outer frame carries one member the samples do not, `crs=EPSG:4979`, naming the geographic CRS the tangent point is given in. Parameters are free-form, so this is additive rather than divergent, and it makes the frame resolvable without assuming which CRS a longitude and latitude are expressed in.
+
 ## Questions for the GeoPose Standards Working Group
 
 These are points where GeoPose 1.0 ([OGC 21-056r11](https://docs.ogc.org/is/21-056r11/21-056r11.html)) is ambiguous, silent, or under-specified for interoperability, found while implementing it. Each is quoted from the standard so it can be taken to the SWG as it stands. They are questions rather than defect claims: several may have answers the document leaves implicit.
@@ -240,7 +250,7 @@ and the Advanced schema describes itself as *"Advanced GeoPose allowing flexible
 
 Since the standard fixes neither the parameter syntax nor the authority/ID vocabulary, two conformant implementations can exchange an Advanced document and disagree on where the pose is. A normative parameter grammar, or a registry of authority/ID values with their parameter sets, would close this.
 
-**3. The authority and ID vocabulary is unregistered.** Requirement 7 asks the authority to *"uniquely specify a source of reference frame specifications"* and Requirement 8 asks the ID to uniquely define a frame within it, but the standard registers no values, and no normative JSON schema constrains them — `FrameSpecification` is three free-form strings. `LTP-ENU` is described in the prose (Annex D.24); `RotateTranslate` appears only inside the schema listings of the document, not in normative text. An implementation composing a Series must therefore invent both the authority and the frame IDs, and no two implementations will agree by construction.
+**3. The authority and ID vocabulary is unregistered.** Requirement 7 asks the authority to *"uniquely specify a source of reference frame specifications"* and Requirement 8 asks the ID to uniquely define a frame within it, but the standard registers no values, and no normative JSON schema constrains them — `FrameSpecification` is three free-form strings. `LTP-ENU` is described in the prose (Annex D.24); `RotateTranslate` appears only inside the schema listings of the document, not in normative text. An implementation composing a Series must therefore invent both the authority and the frame IDs, and no two implementations will agree by construction. The conformance test suite's own reference documents demonstrate it: they name the same two frames `LTP-ENU`/`RotateTranslate` in one sample and `/Extrinsic/LTP-ENU`/`/Intrinsic/Translate-Rotate` in two others.
 
 **4. `integrityCheck` has no defined method, by the standard's own statement.**
 
