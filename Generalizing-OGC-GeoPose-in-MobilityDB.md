@@ -25,13 +25,13 @@ What certifies a claim against those classes is the [OGC GeoPose 1.0 conformance
 | 1 | Basic-YPR | A.5.2 | **Implemented** | `pose_as_geopose(p, 1, …)` / `poseFromGeoPose` |
 | 2 | Basic-Quaternion | A.5.3, permissive | **Implemented** | `pose_as_geopose(p, 0, …)`, the default |
 | 3 | Advanced | A.5.4 | **Implemented** | `asGeoPose(pose, 2, …)`, the frame naming the position |
-| 4 | Chain | A.5.6 | **Not implemented** | `{validTime, outerFrame, frameChain}` — an ordered chain of nested frames, which no MobilityDB value carries |
-| 5 | Graph | A.5.5 | **Not implemented** | `{validTime, frameList, transformList}` — the same missing value in its general form |
+| 4 | Chain | A.5.6 | **Implemented** | `asGeoPose(tposechain, …)` / `tposechainFromGeoPose`, over the `posechain` type |
+| 5 | Graph | A.5.5 | **Implemented** | `asGeoPose(tposechain[], …)`, a graph of frames being a set of chains sharing their outer link |
 | 6 | Regular Time Series | A.5.7 | **Implemented** | `tpose_as_geopose` / `tpose_from_geopose`, emitted when the instants are equally spaced |
 | 7 | Irregular Time Series | none | **Implemented** | same pair, emitted otherwise; schema-validated in CI, with no suite test to certify it |
-| 8 | Stream | A.5.9 | **Header and element** | `tpose_as_geopose_stream_header` / `tpose_as_geopose_stream_element`; the suite also asks for a whole-stream document |
+| 8 | Stream | A.5.9 | **Implemented** | `tpose_as_geopose_stream_header` / `tpose_as_geopose_stream_element` for the two incremental documents, and `asGeoPoseStream(tpose, …)` for the whole stream the suite asks for |
 
-Six of the eight classes are implemented: both Basic ones, Advanced, and all three Composite Sequence ones. Four of them — the two Basic classes, Advanced and Regular Series — are testable by the suite as they stand. Every class except Stream is exercised from SQL by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (91 queries, round-trips and error paths); Stream is exercised from C, for the reason given below.
+All eight classes are implemented. Seven are testable by the suite as they stand; Irregular Series is the exception, having no test to pass. Every class except Stream is exercised from SQL — the single-pose and Series classes by `mobilitydb/test/pose/queries/103_pose_geopose.test.sql` (95 queries, round-trips and error paths) and the two composite frame classes by `mobilitydb/test/posechain/queries/555_tposechain_geopose.test.sql` (15). Stream is exercised from C, for the reason given below. `tools/scripts/check_geopose_conformance.py` validates every emitted document against the vendored normative schemas in continuous integration and fails when any of the eight classes goes unwritten, so a class cannot regress silently.
 
 ### The Advanced class
 
@@ -62,7 +62,11 @@ Because the standard fixes neither the parameter syntax nor the authority and id
 
 Neither class carries a quaternion or a position. A Chain is `{validTime, outerFrame, frameChain}` with at least two frames in the chain; a Graph is `{validTime, frameList, transformList}`, where a `FrameTransformPair` requires only `link`, an array of integers indexing the frame list. Every placement travels in the same `FrameSpecification` triple of authority, id and parameters that a Series inner frame and an Advanced document already use, so the encoding is close to what MobilityDB emits.
 
-What the two classes need is a *value*. A chain composes frames by nesting — a sensor on a gimbal on a vehicle — which is a kinematic relation rather than a temporal one, so neither `tpose`, which is ordered by time, nor `poseset`, which is unordered, expresses it. The cost of these classes is the type, not the encoder, and the question they raise is whether MobilityDB wants an ordered composition of poses as a concept of its own.
+What the two classes need is a *value*. A chain composes frames by nesting — a sensor on a gimbal on a vehicle — which is a kinematic relation rather than a temporal one, so neither `tpose`, which is ordered by time, nor `poseset`, which is unordered, expresses it. MobilityDB carries that composition as `posechain`, a chain of poses in one topocentric frame, with `pose(pc)` composing the whole chain and `poseN(pc, n)` returning a link as stored.
+
+Both schemas require `validTime`, so the value a document encodes is a `tposechain` read at one instant rather than a static chain: a required valid time means the value carries the time, and synthesizing one at the call site would make the reader lossy. Hence `asGeoPose(tposechain, maxdecimaldigits)` for a Chain.
+
+A Graph needs no further type. Its `transformList` is a list of parent and child indices into `frameList`, and the normative instance holds two limbs off one root, written with the frame identifiers a Chain uses. A graph of frames is therefore a set of pose chains sharing their outer link, which `asGeoPose(tposechain[], maxdecimaldigits)` encodes by deduplicating the frames and emitting the index pairs between them.
 
 ### The Stream class
 
@@ -272,9 +276,17 @@ so every class, Advanced included, is anchored to a frame on the Earth's surface
 
 **9. Two published schemas describe incompatible stream headers.** `GeoPose.Composite.Sequence.StreamHeader.Schema.json` requires `transitionModel` and `outerFrame`, with `transitionModel` an object of authority, id and parameters — the same shape the composite `GeoPose.Composite.Sequence.Stream.Schema.json` gives it. `GeoPose.Composite.Sequence.Stream.Header.Schema.json`, a separate file in the same directory, requires only `transitionModel` and types it as a bare string. A header conforming to one fails the other. Which of the two is normative decides what a stream producer writes.
 
+**10. The reference Graph document does not satisfy the reference Graph schema.** `GeoPose.Composite.Graph.Schema.json` gives
+
+> `"required": ["validTime", "frameList", "transformList"]`
+
+while the published instance `Data/Examples/SolarPose/GeoPose.Composite.Graph.Instance.json` carries only `frameList` and `transformList`. A validator run over the two artifacts as published rejects the instance. Either the member is optional for a Graph, in which case the schema should say so, or the instance is incomplete; until that is settled an implementation cannot tell whether a Graph without a valid time is conformant. The same question does not arise for Chain, whose instance carries the `validTime` its schema requires.
+
+**11. A Graph in the reference data is a tree.** The class is named Graph and its `transformList` is an unconstrained list of parent and child index pairs, but the published instance is `[0,1] [1,2] [2,3]` and `[0,4] [4,5] [5,6]` — two limbs off one root, which is a tree and, more specifically, the transform tree a robotics frame graph is. Nothing in the standard says whether a cycle, or a frame with two parents, is admissible. Since a frame chain is defined as a directed path from an outermost to an innermost frame, a Graph that is a tree decomposes into one chain per leaf, which is how it is encoded here; a Graph that is a general digraph does not.
+
 ## A proposal for the Standards Working Group
 
-The questions above are not equally consequential. Most an implementer resolves alone and records, which is what this page does; questions 8 and 9 are for the working group because only it can answer them. One cannot be resolved alone at all, because resolving it alone is precisely what breaks interoperability: **`FrameSpecification` is three free-form strings, and every class except the two Basic ones places its pose through one.** An Advanced document, every inner and outer frame of a Series, the frame of a Stream element — each carries its position in a `parameters` string whose syntax the standard does not fix, keyed by an `authority` and an `id` the standard does not register. Two implementations can each satisfy every requirement and every schema, exchange a document, and disagree about where the pose is. No amount of care on either side closes that, because there is nothing to be careful about: the document is conformant under both readings.
+The questions above are not equally consequential. Most an implementer resolves alone and records, which is what this page does; questions 8 through 11 are for the working group because only it can answer them, two of them naming a disagreement between the standard's own published artifacts. One cannot be resolved alone at all, because resolving it alone is precisely what breaks interoperability: **`FrameSpecification` is three free-form strings, and every class except the two Basic ones places its pose through one.** An Advanced document, every inner and outer frame of a Series, the frame of a Stream element — each carries its position in a `parameters` string whose syntax the standard does not fix, keyed by an `authority` and an `id` the standard does not register. Two implementations can each satisfy every requirement and every schema, exchange a document, and disagree about where the pose is. No amount of care on either side closes that, because there is nothing to be careful about: the document is conformant under both readings.
 
 What follows is the resolution MobilityDB adopts, offered as a candidate for the standard. It is the smallest thing that closes the gap, and it standardizes what GeoPose 1.0's own encoding examples already do rather than introducing a new convention.
 
