@@ -30,7 +30,7 @@ Every lifecycle test creates its own subject and removes it, and a closing test 
 
 ## Issues in the standard, with proposed fixes
 
-Each is reproduced from the published artifacts. They are grouped by which artifact carries the problem, because that decides who can fix it.
+Each is reproduced from the published artifacts, and the count is nine. They are grouped by which artifact carries the problem, because that decides who can fix it.
 
 ### The abstract tests
 
@@ -112,6 +112,12 @@ so `deg` is admissible and `m`, `s`, `km/h`, `m/s²` and `Cel` are not, unless w
 
 *Proposed fix:* two named schemas — one for a geometry's motion curve and one for a property's value interpolation, if the vocabularies are meant to differ — and `$ref` to them everywhere. A concept spelled once cannot drift.
 
+**9. The same concept carries two different constraints, and the weaker one contradicts the standard's own text.** `temporalPrimitiveGeometry.datetimes` gives its items `{"type": "string"}`; `temporalPrimitiveValue.datetimes` gives its items `{"type": "string", "format": "date-time"}`. So the instants of a temporal geometry are unconstrained strings while those of a temporal property are RFC 3339, and a validator run over a TemporalGeometrySequence checks nothing about the times it carries.
+
+The prose is not silent on the point. Part 1 names RFC 3339 three times and ISO 8601 not once, twice as a requirement: *"The syntax of date-time is specified by RFC 3339, 5.6"*, and *"Server implementations SHALL interpret the date-time as specified by RFC 3339, 5.6"*. Section 5.6 writes the UTC offset as hours and minutes, so a bare-hour offset such as `+01` does not satisfy it.
+
+*Proposed fix:* give both `datetimes` the same `format: date-time`, which is what the normative text already requires of either.
+
 ### The published example documents
 
 **8. Eleven of the fourteen example documents fail the schemas published beside them.** Validated as published, against the vendored bundle:
@@ -134,7 +140,9 @@ The tier follows the schema wherever prose and schema disagree, because the sche
 
 Concretely: the TemporalGeometrySequence document carries `type: "TemporalGeometrySequence"` and `geometrySequence`; the three geometry queries answer at their own endpoints; acceleration is answered honestly for a piecewise-linear trajectory rather than smoothed; and every emitted document is validated against the vendored normative schemas in continuous integration, so a conformance claim rests on the standard's own artefacts rather than on the fields the suite happened to name.
 
-That validation is not decoration: it finds defects a hand-written assertion passes over. Two in this tier are of that kind. A Collection's spatial extent is stated in CRS84, because `/components/schemas/extent` admits CRS84 and CRS84h alone and a client is entitled to read the bbox as longitude and latitude; a collection stored in a projected system would otherwise publish metres under that reading, and the box is transformed rather than the trajectories. A temporal property states a unit the `form` schema admits.
+That validation is not decoration: it finds defects a hand-written assertion passes over. Three in this tier are of that kind, and each is closed.
+
+A Collection's spatial extent is stated in CRS84, because `/components/schemas/extent` admits CRS84 and CRS84h alone and a client is entitled to read the bbox as longitude and latitude; a collection stored in a projected system would otherwise publish metres under that reading, and the box is transformed rather than the trajectories. A temporal property states a unit the `form` schema admits — a register URI, since that schema's other branch takes a string of exactly three characters and the metre's own symbol is one. And a document's timestamps are RFC 3339, where PostgreSQL's text rendering of a timestamptz separates the date from the time with a space and abbreviates a whole-hour offset to the hour, satisfying neither half of what section 5.6 requires.
 
 ## A proposal for the Standards Working Group
 
