@@ -1,0 +1,150 @@
+# Implementing OGC API — Moving Features in MobilityDB
+
+[MobilityAPI](https://github.com/MobilityDB/MobilityAPI) is a thin service tier that publishes MobilityDB collections through [OGC API — Moving Features — Part 1: Core](https://docs.ogc.org/is/22-003r3/22-003r3.html) (OGC 22-003r3). All temporal work happens in the database: a response is `asMFJSON` assembled in SQL, a write is `tgeompointFromMFJSON`, and the tier holds no MEOS of its own.
+
+This page is the Moving Features counterpart of [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB). It records what the implementation covers, and — the larger part — every place where the standard as published is inconsistent with itself, each with a proposed correction. Every claim below is measured against the published artifacts rather than read from the prose: the standard's HTML, the schemas at <https://schemas.opengis.net/ogcapi/movingfeatures/part1/1.0/openapi/>, and the example documents published beside them.
+
+## Conformance status
+
+Part 1 declares **52 requirements** in three requirements classes and **45 abstract tests** in Annex A:
+
+| requirements class | requirements | abstract tests |
+|---|---|---|
+| `/req/common` | 3 | cited by tests of the other two classes |
+| `/req/mf-collection` | 11 | 10 (A.1–A.10) |
+| `/req/movingfeatures` | 38 | 35 (A.11–A.45) |
+
+**Requirements coverage in Annex A is complete**: every one of the 52 requirements is cited by at least one abstract test. There is no counterpart here to GeoPose's Irregular Series class, which is normative and has no test.
+
+There is **no executable test suite**. The `opengeospatial` organisation publishes 92 `ets-*` repositories — `ets-geopose10` and `ets-dggs10` among them — and none of them is for Moving Features, so a claim cannot be certified by running a suite the way a GeoPose claim can. What replaces it here is Annex A driven directly: MobilityAPI carries a registry of all 45 abstract tests keyed by their OGC identifiers, and a test per identifier that exercises the tier's own routing table. A test can be a route assertion, a document assertion against a scripted backend, or a live run against a fixture database, and the registry fails when an identifier goes unclaimed, so a test cannot quietly disappear.
+
+## What backs the claim
+
+- `ats_part1_test.go` — the registry of all 45 identifiers, the route mandates, the conformance declaration and the parameter definitions.
+- `ats_response_test.go` — the `-success` document assertions, run against a scripted backend so they need no database.
+- `ats_live_test.go` — the read and write lifecycles, run against a fixture database when `MFAPI_DSN` names one and skipped by name when it does not.
+- `tutorial/setup/load_conformance.sql` — a fixed two-feature corpus in ETRS89 / UTM 32N with a temporal property of each stored type. It is not the tutorial's AIS loader: conformance needs a tiny offline fixture whose every value is written down, so a failure names a defect rather than a dataset.
+- `openapi/ogcapi-movingfeatures-1.bundled.json` — OGC's own OpenAPI document, vendored byte for byte, against which every emitted document is validated.
+
+Every lifecycle test creates its own subject and removes it, and a closing test reads the fixture back at two features and four temporal properties. A conformance run that reshapes the database it measures makes the next failure mean something other than what it says.
+
+## Issues in the standard, with proposed fixes
+
+Each is reproduced from the published artifacts. They are grouped by which artifact carries the problem, because that decides who can fix it.
+
+### The abstract tests
+
+**1. Abstract test A.20 cannot be satisfied, because it demands two incompatible things.** `/conf/movingfeatures/tgsequence-get-success` says
+
+> Validate that the type property is present and has a value of MovingGeometryCollection
+> Validate the prism property is present and that it is populated with an array of TemporalPrimitiveGeometry items
+
+and its own Table A.7 names the schema to validate against as `temporalGeometrySequence.yaml`. That schema gives
+
+    "required": ["type", "geometrySequence"]
+    "type": { "enum": ["TemporalGeometrySequence"] }
+
+`type` is one string, so no document carries both `MovingGeometryCollection` and `TemporalGeometrySequence`, and a document with `prism` lacks the required `geometrySequence`. The prose is the older MF-JSON Prism vocabulary; the schema is the artefact a validator runs, and it is the one the abstract test itself points at.
+
+*Proposed fix:* correct the test method to `TemporalGeometrySequence` and `geometrySequence`, matching the schema it cites. MobilityAPI follows the schema and records the contradiction in a test, so that a change to either side surfaces.
+
+**2. Two abstract tests request a resource other than the one they are named for.** A.25, A.26 and A.27 test the Distance, Velocity and Acceleration queries respectively. All three carry the same instruction:
+
+> Issue an HTTP GET request to the URL {root}/collections/{collectionId}/items/{mFeatureId}/tgsequence/{tGeometryId}/distance
+
+so the Velocity and Acceleration tests never exercise the resources they exist for, and an implementation that serves `/distance` alone passes all three.
+
+*Proposed fix:* `/velocity` in A.26 and `/acceleration` in A.27. The three quantities are distinct — cumulative length, speed and the derivative of speed — and MobilityAPI answers each at its own endpoint.
+
+**3. A.27 asks for a quantity the standard's own motion model does not carry.** It requires a TReal acceleration returned with status 200. Under `Linear` interpolation, which is the standard's default motion curve, position is piecewise-linear in time; speed is therefore piecewise-constant, and acceleration is zero on the interior of every segment and undefined at each vertex where the velocity changes discontinuously. There is no non-trivial curve to return, and the same holds for `Step` and `Discrete`. Only `Quadratic` and `Cubic` make acceleration a curve, and no interpolation the enumeration offers makes it a curve that a piecewise-linear trajectory could have.
+
+*Proposed fix:* scope the test to the interpolations under which the quantity exists, or state what a piecewise-linear trajectory is expected to answer. Answering with an invented smoothing is the one thing an implementation must not do, since it reports a physical quantity the data does not contain.
+
+### The normative schemas
+
+**4. Six `oneOf` constructs reject exactly the values the standard defines and accept the ones it does not.** `motionCurve` is
+
+    oneOf: [ { type: string, enum: [Discrete, Step, Linear, Quadratic, Cubic], default: Linear },
+             { type: string, format: uri } ]
+
+`oneOf` admits a value matching exactly one branch. JSON Schema makes `format` an annotation unless a validator opts in, so the second branch reduces to "any string" and every one of the five interpolations matches both branches. Measured with a JSON Schema validator at the specification's default settings:
+
+| value | published schema, default `format` | published schema, `format` asserted |
+|---|---|---|
+| `Discrete`, `Step`, `Linear`, `Quadratic`, `Cubic` | **rejected** | accepted |
+| `http://example.org/curve` | accepted | accepted |
+| `Bogus` | **accepted** | rejected |
+
+The same shape appears at six sites in the document: `motionCurve`, the three inline `interpolation` copies inside `parametricValues`, `temporalProperty.form` and `parametricValues.*.form`.
+
+*Proposed fix:* keep `oneOf` and give the URI branch an absolute-URI pattern, so the branches stop overlapping:
+
+    { type: string, format: uri, pattern: "^[A-Za-z][A-Za-z0-9+.-]*:" }
+
+Measured, this answers correctly whichever way a validator treats `format` — the five named values accepted, a URI accepted, an arbitrary string rejected — which `anyOf` does not, since `anyOf` continues to accept `Bogus`.
+
+**5. `temporalPrimitiveValue.values` is typed as a single scalar beside an array of datetimes.**
+
+    "required": ["datetimes", "values", "interpolation"]
+    "datetimes": { "type": "array", "minItems": 2, "items": { "type": "string", "format": "date-time" } }
+    "values":    { "oneOf": [ {"type": "number"}, {"type": "string"}, {"type": "boolean"} ] }
+
+A primitive value pairs N instants with N values, and the schema admits N instants with exactly one scalar. OGC's own example document `temporalProperty.json` writes `"values": [0.0, 20.0, 50.0]` and is rejected by this schema.
+
+*Proposed fix:* type `values` as an array mirroring `datetimes`, with the scalar `oneOf` as its `items`.
+
+**6. A unit of measurement must be an absolute URI or exactly three characters.** `temporalProperty.form` is
+
+    oneOf: [ { type: string, format: uri },
+             { type: string, minLength: 3, maxLength: 3 } ]
+
+so `deg` is admissible and `m`, `s`, `km/h`, `m/s²` and `Cel` are not, unless written as a URI. The metre — the SI base unit of length — has no three-character symbol.
+
+*Proposed fix:* drop the length constraint and reference a unit-of-measure register instead. The OGC register already resolves the values needed, `http://www.opengis.net/def/uom/UCUM/0/m` and `http://www.opengis.net/def/uom/UCUM/0/km_h-1` among them, so the URI branch alone suffices and the three-character branch can be removed or widened to "a UCUM code".
+
+**7. One concept is written three ways with two vocabularies.** How values interpolate between given instants appears as: the named schema `motionCurve`, with enum `[Discrete, Step, Linear, Quadratic, Cubic]`; `temporalPrimitiveValue.interpolation`, a plain enum `[Discrete, Step, Linear, Regression]`; and three inline copies inside `parametricValues`, each a `oneOf` over `[Discrete, Step, Linear, Regression]` and a URI. The three inline copies are not references to the named schema, which is how the two vocabularies came to differ.
+
+*Proposed fix:* two named schemas — one for a geometry's motion curve and one for a property's value interpolation, if the vocabularies are meant to differ — and `$ref` to them everywhere. A concept spelled once cannot drift.
+
+### The published example documents
+
+**8. Eleven of the fourteen example documents fail the schemas published beside them.** Validated as published, against the vendored bundle:
+
+| example | verdict | cause |
+|---|---|---|
+| `conformance`, `landingpage`, `serverError` | pass | — |
+| `collection`, `collections` | fail | the example writes a flat `bbox` and `interval`, and `crs`/`trs` as arrays; the schema requires an array of arrays and a string |
+| `movingFeature`, `movingFeatures` | fail | the example writes `"crs": {"type":"Name","properties":"urn:ogc:def:crs:OGC:1.3:CRS84"}`; `namedCRS` requires `properties` to be an object with a required `name` member |
+| `temporalProperty`, `distanceQuery`, `velocityQuery`, `accelerationQuery` | fail | `values` as an array, which issue 5 shows the schema wrongly forbids |
+| `temporalPrimitiveGeometry`, `temporalGeometrySequence`, `temporalProperties` | fail | the ambiguous `oneOf` of issue 4 |
+
+The causes divide cleanly: in `collection`, `collections`, `movingFeature` and `movingFeatures` the **example** is wrong and the schema is right; in the four temporal-property documents the **schema** is wrong and the example is right; the remaining three are the `oneOf` defect.
+
+*Proposed fix:* correct the four examples to the schema, correct the schema for `values`, and add a continuous-integration step to the standard's own repository that validates every published example against every published schema. Eleven of fourteen failing is what an unvalidated example set converges to; the check costs one job.
+
+## What MobilityAPI does about each
+
+The tier follows the schema wherever prose and schema disagree, because the schema is what a validator runs and, in the one case where an abstract test names both, the schema is the artefact that test itself cites. Where the standard cannot be satisfied at all, the tier records the contradiction in a test rather than picking a side silently, so the choice is visible to a reader of the suite and a change on either side surfaces as a failure.
+
+Concretely: the TemporalGeometrySequence document carries `type: "TemporalGeometrySequence"` and `geometrySequence`; the three geometry queries answer at their own endpoints; acceleration is answered honestly for a piecewise-linear trajectory rather than smoothed; and every emitted document is validated against the vendored normative schemas in continuous integration, so a conformance claim rests on the standard's own artefacts rather than on the fields the suite happened to name.
+
+That validation is not decoration: it finds defects a hand-written assertion passes over. Two in this tier are of that kind. A Collection's spatial extent is stated in CRS84, because `/components/schemas/extent` admits CRS84 and CRS84h alone and a client is entitled to read the bbox as longitude and latitude; a collection stored in a projected system would otherwise publish metres under that reading, and the box is transformed rather than the trajectories. A temporal property states a unit the `form` schema admits.
+
+## A proposal for the Standards Working Group
+
+The eight issues are not equally consequential, and they need different remedies.
+
+Issues 1, 2 and 3 are in Annex A, and they matter because Annex A is the only conformance instrument Part 1 has. With no executable test suite, an implementer's evidence is Annex A applied by hand; a test that cannot be satisfied, or that requests the wrong resource, produces claims that do not mean what they say. These want a corrigendum to Annex A.
+
+Issues 4 through 7 are in the normative schemas, and issue 4 is the one to fix first because it inverts. A validator run at JSON Schema's own default settings rejects `Linear` and accepts `Bogus`, which means a conformant document fails and a meaningless one passes — the opposite of what a schema is for. It is also entirely mechanical to fix, and the fix is one `pattern` keyword per site.
+
+Issue 8 is the one with a process remedy rather than a textual one. Eleven of the fourteen published examples fail the published schemas, and the two directions of failure are both instructive: four examples are simply wrong, and four are right about a schema that is wrong. Neither survives a check of the two artefacts against each other. **The single most valuable change is a continuous-integration step in the standard's repository that validates every example against every schema**, because it converts the whole class from something found by an implementer months later into something found in the pull request that introduces it. MobilityAPI runs exactly that check over its own documents, and the machinery is a vendored copy of OGC's bundled OpenAPI document plus one test file.
+
+One caveat is worth stating plainly, because it bears on how these findings should be read. The `format` question in issue 4 is a genuine ambiguity in JSON Schema rather than a mistake OGC made in isolation: `format` is an annotation by default and an assertion by opt-in, and a schema author reasonably expects the assertion. That is precisely why the proposed `pattern` is the right fix — it removes the dependence on a validator's configuration instead of arguing about which configuration is correct.
+
+## See also
+
+- [MobilityAPI](https://github.com/MobilityDB/MobilityAPI) — the tier, the abstract-test suite and the conformance fixture.
+- [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB) — the companion page, whose GeoPose findings are of the same class: a standard whose own published artefacts disagree.
+- [Standards conformance in MobilityDB](Standards-Conformance-in-MobilityDB) — the stance both pages follow.
+- OGC API — Moving Features Part 1: <https://docs.ogc.org/is/22-003r3/22-003r3.html>. Schemas: <https://schemas.opengis.net/ogcapi/movingfeatures/part1/1.0/openapi/>.
