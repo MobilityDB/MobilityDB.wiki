@@ -58,7 +58,13 @@ so the Velocity and Acceleration tests never exercise the resources they exist f
 
 **3. A.27 asks for a quantity the standard's own motion model does not carry.** It requires a TReal acceleration returned with status 200. Under `Linear` interpolation, which is the standard's default motion curve, position is piecewise-linear in time; speed is therefore piecewise-constant, and acceleration is zero on the interior of every segment and undefined at each vertex where the velocity changes discontinuously. There is no non-trivial curve to return, and the same holds for `Step` and `Discrete`. Only `Quadratic` and `Cubic` make acceleration a curve, and no interpolation the enumeration offers makes it a curve that a piecewise-linear trajectory could have.
 
-*Proposed fix:* scope the test to the interpolations under which the quantity exists, or state what a piecewise-linear trajectory is expected to answer. Answering with an invented smoothing is the one thing an implementation must not do, since it reports a physical quantity the data does not contain.
+The engine says the same thing in its own voice, which is what settles it rather than the derivation above. MobilityDB publishes `derivative(tfloat)`, and the chain runs `derivative(cumulativeLength(trip))` to the speed exactly — a Step tfloat. Asking it for one more derivative answers
+
+    ERROR:  The temporal value must have linear interpolation
+
+so the quantity A.27 requires is one the engine's own differentiation declines for this input. An implementation that answered it would be constructing a value its algebra does not build.
+
+*Proposed fix:* scope the test to the interpolations under which the quantity exists, or state what a piecewise-linear trajectory is expected to answer. Answering with an invented smoothing is the one thing an implementation must not do, since it reports a physical quantity the data does not contain. MobilityAPI answers 501 with the reason, which is the refusal its own engine already gives.
 
 ### The normative schemas
 
