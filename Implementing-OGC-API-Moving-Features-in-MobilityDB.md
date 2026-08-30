@@ -120,19 +120,22 @@ The prose is not silent on the point. Part 1 names RFC 3339 three times and ISO 
 
 ### The published example documents
 
-**8. Eleven of the fourteen example documents fail the schemas published beside them.** Validated as published, against the vendored bundle:
+**8. Ten of the sixteen published examples fail the schema they are attached to, and thirteen do under JSON Schema's default settings.** The OpenAPI document pairs sixteen examples with a named schema, eleven response bodies and five request bodies. Each is validated against that schema, against the vendored bundle, under both readings of `format`:
 
-| example | verdict | cause |
-|---|---|---|
-| `conformance`, `landingpage`, `serverError` | pass | — |
-| `collection`, `collections` | fail | the example writes a flat `bbox` and `interval`, and `crs`/`trs` as arrays; the schema requires an array of arrays and a string |
-| `movingFeature`, `movingFeatures` | fail | the example writes `"crs": {"type":"Name","properties":"urn:ogc:def:crs:OGC:1.3:CRS84"}`; `namedCRS` requires `properties` to be an object with a required `name` member |
-| `temporalProperty`, `distanceQuery`, `velocityQuery`, `accelerationQuery` | fail | `values` as an array, which issue 5 shows the schema wrongly forbids |
-| `temporalPrimitiveGeometry`, `temporalGeometrySequence`, `temporalProperties` | fail | the ambiguous `oneOf` of issue 4 |
+| example | schema | `format` asserted | default `format` | cause |
+|---|---|---|---|---|
+| `POST /collections`, `PUT /collections/{collectionId}` bodies | `collection-body` | pass | pass | — |
+| `ServerError` | `exception` | pass | pass | — |
+| `Collection`, `Collections` | `collection`, `collections` | **fail** | **fail** | the example writes `extent.spatial.bbox` flat, and the schema requires an array of arrays |
+| `MovingFeature`, `MovingFeatures`, `TemporalGeometrySequence` | `movingFeature`, `movingFeatures`, `temporalGeometrySequence` | **fail** | **fail** | the example writes `trs` with `properties` a string and a `type` that is not `Link`; `namedCRS` requires `properties` to be an object and the link branch requires the type |
+| `TemporalProperty`, `DistanceQuery`, `VelocityQuery`, `AccelerationQuery`, and the `POST …/tproperties/{tPropertyName}` body | `temporalProperty`, `temporalPrimitiveValue` | **fail** | **fail** | `values` as an array, which issue 5 shows the schema wrongly forbids |
+| `TemporalProperties` and the `POST …/tgsequence`, `POST …/tproperties` bodies | `temporalProperties`, `temporalPrimitiveGeometry`, `temporalProperties-mfjson` | pass | **fail** | the ambiguous `oneOf` of issue 4, which rejects the standard's own interpolation vocabulary once `format` is only an annotation |
 
-The causes divide cleanly: in `collection`, `collections`, `movingFeature` and `movingFeatures` the **example** is wrong and the schema is right; in the four temporal-property documents the **schema** is wrong and the example is right; the remaining three are the `oneOf` defect.
+One further example is attached to an inline schema rather than a named one and is not compared. **The `LandingPage` and `Conformance` responses declare a schema and publish no example at all, so neither is a pass**: a row with nothing to validate cannot satisfy anything, and counting the two among the successes is what makes a tally read better than the material it is taken over.
 
-*Proposed fix:* correct the four examples to the schema, correct the schema for `values`, and add a continuous-integration step to the standard's own repository that validates every published example against every published schema. Eleven of fourteen failing is what an unvalidated example set converges to; the check costs one job.
+The causes divide cleanly: in `Collection`, `Collections`, `MovingFeature`, `MovingFeatures` and `TemporalGeometrySequence` the **example** is wrong and the schema is right; in the five temporal-property documents the **schema** is wrong and the example is right; the remaining three fail or pass according to how a validator is configured, which is the `oneOf` defect of issue 4 acting on the standard's own material.
+
+*Proposed fix:* correct the five examples to the schema, correct the schema for `values` and for `motionCurve`, and add a continuous-integration step to the standard's own repository that validates every published example against every published schema. Ten of sixteen failing is what an unvalidated example set converges to; the check costs one job.
 
 ## What MobilityAPI does about each
 
@@ -152,7 +155,7 @@ Issues 1, 2 and 3 are in Annex A, and they matter because Annex A is the only co
 
 Issues 4 through 7 are in the normative schemas, and issue 4 is the one to fix first because it inverts. A validator run at JSON Schema's own default settings rejects `Linear` and accepts `Bogus`, which means a conformant document fails and a meaningless one passes — the opposite of what a schema is for. It is also entirely mechanical to fix, and the fix is one `pattern` keyword per site.
 
-Issue 8 is the one with a process remedy rather than a textual one. Eleven of the fourteen published examples fail the published schemas, and the two directions of failure are both instructive: four examples are simply wrong, and four are right about a schema that is wrong. Neither survives a check of the two artefacts against each other. **The single most valuable change is a continuous-integration step in the standard's repository that validates every example against every schema**, because it converts the whole class from something found by an implementer months later into something found in the pull request that introduces it. MobilityAPI runs exactly that check over its own documents, and the machinery is a vendored copy of OGC's bundled OpenAPI document plus one test file.
+Issue 8 is the one with a process remedy rather than a textual one. Ten of the sixteen published examples fail the published schemas, thirteen under a validator at JSON Schema's default settings, and the two directions of failure are both instructive: five examples are simply wrong, and five are right about a schema that is wrong. Neither survives a check of the two artefacts against each other. **The single most valuable change is a continuous-integration step in the standard's repository that validates every example against every schema**, because it converts the whole class from something found by an implementer months later into something found in the pull request that introduces it. MobilityAPI runs exactly that check over its own documents, and the machinery is a vendored copy of OGC's bundled OpenAPI document plus one test file.
 
 One caveat is worth stating plainly, because it bears on how these findings should be read. The `format` question in issue 4 is a genuine ambiguity in JSON Schema rather than a mistake OGC made in isolation: `format` is an annotation by default and an assertion by opt-in, and a schema author reasonably expects the assertion. That is precisely why the proposed `pattern` is the right fix — it removes the dependence on a validator's configuration instead of arguing about which configuration is correct.
 
