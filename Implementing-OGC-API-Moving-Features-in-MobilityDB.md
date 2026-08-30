@@ -149,15 +149,45 @@ A Collection's spatial extent is stated in CRS84, because `/components/schemas/e
 
 ## A proposal for the Standards Working Group
 
-The eight issues are not equally consequential, and they need different remedies.
+The nine issues are not equally consequential, and they divide by who can resolve them.
 
-Issues 1, 2 and 3 are in Annex A, and they matter because Annex A is the only conformance instrument Part 1 has. With no executable test suite, an implementer's evidence is Annex A applied by hand; a test that cannot be satisfied, or that requests the wrong resource, produces claims that do not mean what they say. These want a corrigendum to Annex A.
+Issues 1, 2 and 3 are in Annex A, which is the only conformance instrument Part 1 has. With no executable test suite, an implementer's evidence is Annex A applied by hand; a test that cannot be satisfied, or that requests the wrong resource, produces claims that do not mean what they say. Only the working group can correct a test.
 
-Issues 4 through 7 are in the normative schemas, and issue 4 is the one to fix first because it inverts. A validator run at JSON Schema's own default settings rejects `Linear` and accepts `Bogus`, which means a conformant document fails and a meaningless one passes — the opposite of what a schema is for. It is also entirely mechanical to fix, and the fix is one `pattern` keyword per site.
+Issues 4 through 7 and 9 are in the normative schemas, and they are the ones an implementer must not resolve alone: a schema defect patched privately produces documents that validate against nobody else's copy, which is the interoperability failure a published schema exists to prevent. Issue 4 leads them because it inverts — a validator at JSON Schema's own default settings rejects `Linear` and accepts `Bogus`, so a conformant document fails and a meaningless one passes. Issue 8 wants a process rather than a text.
 
-Issue 8 is the one with a process remedy rather than a textual one. Ten of the sixteen published examples fail the published schemas, thirteen under a validator at JSON Schema's default settings, and the two directions of failure are both instructive: five examples are simply wrong, and five are right about a schema that is wrong. Neither survives a check of the two artefacts against each other. **The single most valuable change is a continuous-integration step in the standard's repository that validates every example against every schema**, because it converts the whole class from something found by an implementer months later into something found in the pull request that introduces it. MobilityAPI runs exactly that check over its own documents, and the machinery is a vendored copy of OGC's bundled OpenAPI document plus one test file.
+What follows is the resolution MobilityDB adopts, offered as a candidate for the standard. Each is the smallest edit that closes its issue, and each leaves every document that is conformant today conformant.
 
-One caveat is worth stating plainly, because it bears on how these findings should be read. The `format` question in issue 4 is a genuine ambiguity in JSON Schema rather than a mistake OGC made in isolation: `format` is an annotation by default and an assertion by opt-in, and a schema author reasonably expects the assertion. That is precisely why the proposed `pattern` is the right fix — it removes the dependence on a validator's configuration instead of arguing about which configuration is correct.
+**1. Stop the six `oneOf` branches from overlapping (issue 4).** At `motionCurve`, `temporalProperty.form`, the three inline `interpolation` copies inside `parametricValues` and `parametricValues.*.form`, the URI branch takes an absolute-URI pattern:
+
+    { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:" }
+
+The branches then partition: a named value matches the enum alone, an absolute URI matches the URI branch alone, and an arbitrary string matches neither. It answers the same way whichever way a validator treats `format`, which removes the dependence on a validator's configuration instead of arguing about which configuration is correct — and that ambiguity is JSON Schema's rather than something OGC introduced, since `format` is an annotation by default and an assertion by opt-in, and a schema author reasonably expects the assertion. `anyOf` does not close it: it continues to accept `Bogus`.
+
+**2. Pair a value with every instant (issue 5).** `temporalPrimitiveValue.values` becomes an array mirroring `datetimes`, with the published scalar `oneOf` as its items:
+
+    "values": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "oneOf": [ {"type": "number"}, {"type": "string"}, {"type": "boolean"} ] }
+    }
+
+The equal length of `values` and `datetimes` stays normative prose, since JSON Schema states no cross-property length constraint. Two points belong with this edit. The published `minItems: 2` on both members makes a primitive value at a single instant unspellable, so if the standard admits one, both bounds belong at 1. And the edit makes OGC's own `temporalProperty.json` conformant: it writes `"values": [0.0, 20.0, 50.0]`, so the standard's own example testifies to what the cell is meant to hold.
+
+**3. Read a unit from a register (issue 6).** `temporalProperty.form` and `parametricValues.*.form` take the URI branch of resolution 1 alone:
+
+    "form": { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:" }
+
+The OGC register already resolves the values a moving-features service needs — `http://www.opengis.net/def/uom/UCUM/0/m` and `http://www.opengis.net/def/uom/UCUM/0/km_h-1` among them — so dropping the exactly-three-characters branch loses no expressible unit and gains the metre, the second, and every compound symbol.
+
+**4. Spell each interpolation concept once (issue 7).** Two named schemas — `motionCurve` for a geometry's motion curve, and a sibling for a property's value interpolation if the two vocabularies are meant to differ — with a `$ref` to one of them at every site. The three inline copies inside `parametricValues` are what let the vocabularies drift apart; a concept spelled once cannot.
+
+**5. Constrain both sets of instants alike (issue 9).** `temporalPrimitiveGeometry.datetimes` gives its items `{"type": "string", "format": "date-time"}`, as `temporalPrimitiveValue.datetimes` already does. The normative text requires RFC 3339 of either, in its own words: *"Server implementations SHALL interpret the date-time as specified by RFC 3339, 5.6"*.
+
+**6. Correct the three abstract tests (issues 1, 2 and 3).** A.20 validates `type` against `TemporalGeometrySequence` and the member against `geometrySequence`, matching the schema its own Table A.7 cites. A.26 requests `/velocity` and A.27 requests `/acceleration`, each the resource its test is named for. A.27 names the interpolations under which an acceleration exists, or states what a piecewise-linear trajectory is expected to answer, since under the default `Linear` motion curve the quantity is zero on the interior of every segment and undefined at each vertex.
+
+**7. Validate the examples against the schemas in continuous integration (issue 8).** Ten of the sixteen published examples fail the schema they are attached to, thirteen under a validator at JSON Schema's default settings, and the two directions of failure are both instructive: five examples are simply wrong, and five are right about a schema that is wrong. Neither survives a check of the two artefacts against each other. A job in the standard's own repository converts the whole class from something an implementer finds months later into something the pull request that introduces it finds. The machinery is a vendored copy of the bundled OpenAPI document and one test file, which is what MobilityAPI runs over its own documents.
+
+The vendored copy of that document is byte-identical to the published one and is never edited, so none of the above is a local patch a reader would have to undo. What the tier does instead is write the documents these resolutions admit — `values` as one value per instant, a unit as a register URI, every datetime in RFC 3339 — and validate them against the unmodified schemas, asserting the cells that are satisfiable and recording the ones that are not in a test. An implementation adopting these resolutions exchanges documents with MobilityAPI by construction; one that does not is left where Part 1 leaves it, holding a schema its own examples fail.
 
 ## See also
 
