@@ -331,5 +331,6 @@ These are GeoPose-specific issues that surface during implementation:
 
 - Full reference: the Temporal Poses chapter of the [MobilityDB manual](https://mobilitydb.github.io/MobilityDB/master/). API reference: the [Doxygen index](https://mobilitydb.github.io/MobilityDB/master-dev/).
 - [Standards conformance in MobilityDB](Standards-Conformance-in-MobilityDB) — the stance this page's resolutions follow, and the other standards it governs.
+- The other standards pages, whose findings are of the same class: [Implementing OGC API — Moving Features in MobilityDB](Implementing-OGC-API-Moving-Features-in-MobilityDB) and [Extending GeoParquet in MobilityDB](Extending-GeoParquet-in-MobilityDB).
 - Companion pages: [Generalizing PostgreSQL JSON types in MobilityDB](Generalizing-PostgreSQL-JSON-types-in-MobilityDB), [Generalizing h3-pg types in MobilityDB](Generalizing-h3-pg-types-in-MobilityDB), [Generalizing pgPointCloud types in MobilityDB](Generalizing-pgPointCloud-types-in-MobilityDB).
 - OGC GeoPose v1.0: <https://www.ogc.org/standards/geopose/>.

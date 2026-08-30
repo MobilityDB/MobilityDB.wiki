@@ -51,88 +51,47 @@ being it.
 
 | Standard | What MobilityDB does with it | State |
 |---|---|---|
-| [OGC GeoPose v1.0](Generalizing-OGC-GeoPose-in-MobilityDB) | implements; `pose`, `poseset`, `tpose` | six of eight conformance classes; five certifiable against the OGC test suite |
-| [GeoParquet](https://geoparquet.org/) | composes with it, as TemporalParquet | a `temporal` key sits beside `geo` and never disturbs it; the temporal covering mirrors `covering.bbox` and adds `tmin`/`tmax` |
+| [OGC GeoPose v1.0](Generalizing-OGC-GeoPose-in-MobilityDB) | implements; `pose`, `poseset`, `tpose` | all eight conformance classes; the OGC test suite tests seven of them, and every class is optional |
+| [OGC API — Moving Features Part 1](Implementing-OGC-API-Moving-Features-in-MobilityDB) | implements, as MobilityAPI | all 45 abstract tests of Annex A carry a test; there is no executable suite to certify against |
+| [GeoParquet](Extending-GeoParquet-in-MobilityDB) | composes with it, as TemporalParquet | a `temporal` key sits beside `geo` and never disturbs it; the temporal covering mirrors `covering.bbox` and adds `tmin`/`tmax` |
 | OGC Moving Features / MF-JSON | implements | the vocabulary rule 2 above defers to |
 
 ## OGC GeoPose
 
 The detail is on [its own page](Generalizing-OGC-GeoPose-in-MobilityDB): the
 conformance table against the OGC test suite, the resolution table for every
-point the standard leaves open, nine questions for the working group each quoted
-from OGC 21-056r11, and a four-point proposal that closes the one gap an
+point the standard leaves open, eleven questions for the working group each
+quoted from OGC 21-056r11, and a four-point proposal that closes the one gap an
 implementer cannot resolve alone.
+
+## OGC API — Moving Features
+
+The detail is on [its own page](Implementing-OGC-API-Moving-Features-in-MobilityDB):
+what backs a conformance claim where no executable test suite exists, nine issues
+in the standard each quoted from the published artifacts, what
+[MobilityAPI](https://github.com/MobilityDB/MobilityAPI) does about each, and
+seven candidate resolutions carrying the text a working group can adopt.
 
 ## GeoParquet and TemporalParquet
 
+The detail is on [its own page](Extending-GeoParquet-in-MobilityDB):
 [TemporalParquet](https://github.com/MobilityDB/MobilityLakehouse/blob/main/spec/temporalparquet.md)
-is the open file format of the
-[MobilityLakehouse](https://github.com/MobilityDB/MobilityLakehouse): a Parquet
-footer-metadata convention *"modelled directly on GeoParquet"* that makes
-MobilityDB temporal columns self-describing and portable. A file is plain
-Parquet, and its `key_value_metadata` carries a `temporal` key describing each
-temporal column, which coexists with GeoParquet's `geo` key.
-
-The extension is time. GeoParquet 1.1 defines a `covering.bbox` field per
-geometry column, so that an engine can prune row groups and files on spatial
-bounds without decoding a geometry.
-[Covering columns](https://github.com/MobilityDB/MobilityLakehouse/blob/main/spec/covering-columns.md)
-carry the same idea across the temporal axis: a spatial temporal column
-materialises `xmin xmax ymin ymax [zmin zmax]` beside **`tmin tmax`** and `srid`,
-a numeric one `vmin vmax` beside `tmin tmax`. A space-and-time predicate is then
-a scalar chain over primitive columns, and it prunes on any Parquet engine with
-no spatial extension present.
-
-That temporal pair is what TemporalParquet proposes to GeoParquet: a `covering`
-whose bounds span time as well as space. It is additive — a consumer reading
-only `covering.bbox` sees exactly the GeoParquet 1.1 structure it expects.
-
-**The claim is composition, not identity.** TemporalParquet does not claim to be
-GeoParquet, and it does not need to. The two describe different things — a
-column of geometries, and a column of values that vary over time — so they sit
-in the relation MobilityDB has to PostGIS: a user keeps their geometry columns
-and the tools that read them, adds temporal columns beside them, and neither
-changes. GeoParquet sanctions this directly, since *"additional
-implementation-specific fields (e.g. library name) MAY be present, and readers
-should be robust in ignoring those"*, with GDAL's `gdal:schema` as the
-precedent. The layering is the type algebra's: TemporalParquet is to GeoParquet
-what `Temporal<T>` is to `T`.
-
-What that claim owes, and what makes it checkable rather than asserted, is three
-guarantees the
-[conformance criteria](https://github.com/MobilityDB/MobilityLakehouse/blob/main/spec/conformance.md)
-state:
-
-- **Non-interference** — a valid GeoParquet file that gains a `temporal` key and
-  covering columns is still a valid GeoParquet file, read the same way by the
-  same tools.
-- **No shadowing** — `temporal` never writes inside `geo`, redefines nothing
-  GeoParquet defines, and names no column GeoParquet names.
-- **Additivity** — a reader ignoring `temporal` loses nothing it had.
-
-`tools/check_geoparquet_noninterference.py` in that repository holds a file to
-the two of them that a file can satisfy on its own.
-
-**What the format deliberately does not do** is make every file qualify as
-GeoParquet by materialising a geometry column derived from its trajectories.
-That duplicates what the temporal value already holds and obliges every writer
-to keep the duplicate consistent, for a label — the same reason MobilityDB does
-not shadow every `tgeompoint` with a `geometry` column so that a table can be
-called a PostGIS table. A file whose columns are all `tint` or `tfloat` has
-nothing spatial in it and is not a GeoParquet file, correctly.
-
-**The candidate resolution offered to GeoParquet** follows from where the time
-bounds live. `covering` is a member of a *geometry* column's metadata and holds
-a mapping from each bound to the column carrying it, so a temporal column
-declares its covering in `temporal` using that same shape, with `tmin` and
-`tmax` beside the spatial bounds. Lifting those two names into GeoParquet's own
-`covering.bbox` would make a spatial-and-temporal pruning predicate expressible
-in GeoParquet itself — additive, compatible with every file already written, and
-already implemented.
+is a Parquet footer-metadata convention that carries a `temporal` key beside
+GeoParquet's `geo`, and the claim it makes is composition rather than identity —
+a valid GeoParquet file that gains that key and its covering columns is still a
+valid GeoParquet file. That page carries the three guarantees the claim owes and
+the check that holds a file to them, the resolution table, five questions for
+the working group each quoted from the published artifacts, and five candidate
+resolutions. The one that matters most is addressed to Apache Parquet rather
+than to OGC: a temporal statistic in the Parquet column metadata, beside the
+`GeospatialStatistics` that a geometry column already gets, which is where
+GeoParquet 2.0 points for per-column statistics.
 
 ## Related
 
 - [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB)
+- [Implementing OGC API — Moving Features in MobilityDB](Implementing-OGC-API-Moving-Features-in-MobilityDB)
+- [Extending GeoParquet in MobilityDB](Extending-GeoParquet-in-MobilityDB)
 - [RFCs and Community Proposals](RFCs-and-Community-Proposals)
 - [MobilityLakehouse](https://github.com/MobilityDB/MobilityLakehouse) — the specifications, conformance criteria and runnable examples
 - [GeoParquet](https://geoparquet.org/) · [OGC GeoPose](https://www.ogc.org/standards/geopose/)

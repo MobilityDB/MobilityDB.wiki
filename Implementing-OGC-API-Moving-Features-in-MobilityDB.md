@@ -192,6 +192,6 @@ The vendored copy of that document is byte-identical to the published one and is
 ## See also
 
 - [MobilityAPI](https://github.com/MobilityDB/MobilityAPI) — the tier, the abstract-test suite and the conformance fixture.
-- [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB) — the companion page, whose GeoPose findings are of the same class: a standard whose own published artefacts disagree.
+- [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB) and [Extending GeoParquet in MobilityDB](Extending-GeoParquet-in-MobilityDB) — the companion pages, whose findings are of the same class: a standard whose own published artefacts disagree.
 - [Standards conformance in MobilityDB](Standards-Conformance-in-MobilityDB) — the stance both pages follow.
 - OGC API — Moving Features Part 1: <https://docs.ogc.org/is/22-003r3/22-003r3.html>. Schemas: <https://schemas.opengis.net/ogcapi/movingfeatures/part1/1.0/openapi/>.

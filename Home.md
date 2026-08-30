@@ -37,6 +37,8 @@ Design notes describe the current architecture of specific design decisions.
 ## Standards
 
 * [Standards conformance in MobilityDB](Standards-Conformance-in-MobilityDB) — the stance on ambiguity in a standard, and the state of each one MobilityDB implements or extends.
+* [Implementing OGC API — Moving Features in MobilityDB](Implementing-OGC-API-Moving-Features-in-MobilityDB) — the Part 1 service tier, its Annex A suite, and nine issues in the standard.
+* [Extending GeoParquet in MobilityDB](Extending-GeoParquet-in-MobilityDB) — TemporalParquet composed with GeoParquet, and five issues in the standard.
 
 ## Community proposals
 
