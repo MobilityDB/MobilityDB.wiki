@@ -99,14 +99,14 @@ A primitive value pairs N instants with N values, and the schema admits N instan
 
 *Proposed fix:* type `values` as an array mirroring `datetimes`, with the scalar `oneOf` as its `items`.
 
-**6. A unit of measurement must be an absolute URI or exactly three characters.** `temporalProperty.form` is
+**6. A unit of measurement is an absolute URI or any three characters, and the two branches overlap.** `temporalProperty.form` is
 
     oneOf: [ { type: string, format: uri },
              { type: string, minLength: 3, maxLength: 3 } ]
 
-so `deg` is admissible and `m`, `s`, `km/h`, `m/s²` and `Cel` are not, unless written as a URI. The metre — the SI base unit of length — has no three-character symbol.
+The three-character branch is how the standard's own examples write their units: `KMH`, `MTR` and `MQS`, the UN/CEFACT Recommendation 20 common codes for kilometre per hour, metre and cubic metre per second. The schema does not say so. It admits any three characters, so `deg` and `abc` pass as units. It also shares issue 4's overlap: once `format` is only an annotation, a common code matches both branches and `oneOf` rejects it, so a validator at JSON Schema's default settings refuses the units the standard's own examples carry and admits any longer string.
 
-*Proposed fix:* drop the length constraint and reference a unit-of-measure register instead. The OGC register already resolves the values needed, `http://www.opengis.net/def/uom/UCUM/0/m` and `http://www.opengis.net/def/uom/UCUM/0/km_h-1` among them, so the URI branch alone suffices and the three-character branch can be removed or widened to "a UCUM code".
+*Proposed fix:* keep the branch and state what it holds, a UN/CEFACT common code, with the pattern `^[A-Z0-9]{3}$`. A code has no `:`, so it cannot match the absolute-URI branch of issue 4's fix, and the two branches partition whichever way a validator treats `format`.
 
 **7. One concept is written three ways with two vocabularies.** How values interpolate between given instants appears as: the named schema `motionCurve`, with enum `[Discrete, Step, Linear, Quadratic, Cubic]`; `temporalPrimitiveValue.interpolation`, a plain enum `[Discrete, Step, Linear, Regression]`; and three inline copies inside `parametricValues`, each a `oneOf` over `[Discrete, Step, Linear, Regression]` and a URI. The three inline copies are not references to the named schema, which is how the two vocabularies came to differ.
 
@@ -116,7 +116,7 @@ so `deg` is admissible and `m`, `s`, `km/h`, `m/s²` and `Cel` are not, unless w
 
 The prose is not silent on the point. Part 1 names RFC 3339 three times and ISO 8601 not once, twice as a requirement: *"The syntax of date-time is specified by RFC 3339, 5.6"*, and *"Server implementations SHALL interpret the date-time as specified by RFC 3339, 5.6"*. Section 5.6 writes the UTC offset as hours and minutes, so a bare-hour offset such as `+01` does not satisfy it.
 
-*Proposed fix:* give both `datetimes` the same `format: date-time`, which is what the normative text already requires of either.
+*Proposed fix:* give both `datetimes` the same `format: date-time`, which is what the normative text already requires of either, and the RFC 3339 pattern beside it, since `format` constrains nothing for a validator that reads it as an annotation.
 
 ### The published example documents
 
@@ -155,7 +155,7 @@ Issues 1, 2 and 3 are in Annex A, which is the only conformance instrument Part 
 
 Issues 4 through 7 and 9 are in the normative schemas, and they are the ones an implementer must not resolve alone: a schema defect patched privately produces documents that validate against nobody else's copy, which is the interoperability failure a published schema exists to prevent. Issue 4 leads them because it inverts — a validator at JSON Schema's own default settings rejects `Linear` and accepts `Bogus`, so a conformant document fails and a meaningless one passes. Issue 8 wants a process rather than a text.
 
-What follows is the resolution MobilityDB adopts, offered as a candidate for the standard. Each is the smallest edit that closes its issue, and each leaves every document that is conformant today conformant.
+What follows is the resolution MobilityDB adopts, offered as a candidate for the standard. Each is the smallest edit that closes its issue. Resolutions 1 to 5 are implemented in MobilityAPI ([MobilityAPI #83](https://github.com/MobilityDB/MobilityAPI/pull/83), `ats_resolved_schema_test.go`), which applies them to the vendored bundle and measures, under either reading of `format`: every document MobilityAPI writes is valid against the resolved schema; 5 of the 16 published examples fail it, the five whose example is wrong (issue 8), against 10 or 13 published; and no published example or MobilityAPI document valid against the published schema fails the resolved one. Three resolutions do refuse documents the published schema admits, each one the standard's text does not admit or the resolution means to refuse: a scalar `values` (2), a three-character unit that is no common code, such as `deg` (3), and an instant that is no RFC 3339 date-time (5).
 
 **1. Stop the six `oneOf` branches from overlapping (issue 4).** At `motionCurve`, `temporalProperty.form`, the three inline `interpolation` copies inside `parametricValues` and `parametricValues.*.form`, the URI branch takes an absolute-URI pattern:
 
@@ -173,15 +173,22 @@ The branches then partition: a named value matches the enum alone, an absolute U
 
 The equal length of `values` and `datetimes` stays normative prose, since JSON Schema states no cross-property length constraint. Two points belong with this edit. The published `minItems: 2` on both members makes a primitive value at a single instant unspellable, so if the standard admits one, both bounds belong at 1. And the edit makes OGC's own `temporalProperty.json` conformant: it writes `"values": [0.0, 20.0, 50.0]`, so the standard's own example testifies to what the cell is meant to hold.
 
-**3. Read a unit from a register (issue 6).** `temporalProperty.form` and `parametricValues.*.form` take the URI branch of resolution 1 alone:
+**3. State a unit as a register URI or a UN/CEFACT common code (issue 6).** `temporalProperty.form` and `parametricValues.*.form` keep both branches. The URI branch is resolution 1's, and the three-character branch takes the pattern of a common code:
 
-    "form": { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:" }
+    "form": { "oneOf": [
+      { "type": "string", "format": "uri", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:" },
+      { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z0-9]{3}$" } ] }
 
-The OGC register already resolves the values a moving-features service needs — `http://www.opengis.net/def/uom/UCUM/0/m` and `http://www.opengis.net/def/uom/UCUM/0/km_h-1` among them — so dropping the exactly-three-characters branch loses no expressible unit and gains the metre, the second, and every compound symbol.
+The branches then partition under either reading of `format`. The standard's own examples stay conformant (`KMH`, `MTR`, `MQS`); a register URI such as `http://www.opengis.net/def/uom/UCUM/0/m` states the units no common code names; and three arbitrary characters such as `deg` stop passing as a unit.
 
 **4. Spell each interpolation concept once (issue 7).** Two named schemas — `motionCurve` for a geometry's motion curve, and a sibling for a property's value interpolation if the two vocabularies are meant to differ — with a `$ref` to one of them at every site. The three inline copies inside `parametricValues` are what let the vocabularies drift apart; a concept spelled once cannot.
 
-**5. Constrain both sets of instants alike (issue 9).** `temporalPrimitiveGeometry.datetimes` gives its items `{"type": "string", "format": "date-time"}`, as `temporalPrimitiveValue.datetimes` already does. The normative text requires RFC 3339 of either, in its own words: *"Server implementations SHALL interpret the date-time as specified by RFC 3339, 5.6"*.
+**5. Constrain every set of instants alike (issue 9).** The `datetimes` of `temporalPrimitiveGeometry`, `temporalPrimitiveValue` and `parametricValues` give their items
+
+    { "type": "string", "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})$" }
+
+The normative text requires RFC 3339 of each, in its own words: *"Server implementations SHALL interpret the date-time as specified by RFC 3339, 5.6"*. The format states it to a validator that asserts `format`. The pattern, the date-time of section 5.6, states it to one that reads `format` as an annotation, which is JSON Schema's default, so the instants are constrained either way.
 
 **6. Correct the three abstract tests (issues 1, 2 and 3).** A.20 validates `type` against `TemporalGeometrySequence` and the member against `geometrySequence`, matching the schema its own Table A.7 cites. A.26 requests `/velocity` and A.27 requests `/acceleration`, each the resource its test is named for. A.27 names the interpolations under which an acceleration exists, or states what a piecewise-linear trajectory is expected to answer, since under the default `Linear` motion curve the quantity is zero on the interior of every segment and undefined at each vertex.
 
