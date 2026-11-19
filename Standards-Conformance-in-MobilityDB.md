@@ -53,6 +53,10 @@ being it.
 |---|---|---|
 | [OGC GeoPose v1.0](Generalizing-OGC-GeoPose-in-MobilityDB) | implements; `pose`, `poseset`, `tpose` | all eight conformance classes; the OGC test suite tests seven of them, and every class is optional |
 | [OGC API — Moving Features Part 1](Implementing-OGC-API-Moving-Features-in-MobilityDB) | implements, as MobilityAPI | all 45 abstract tests of Annex A carry a test; there is no executable suite to certify against |
+| [OGC API — Moving Features Part 4](Implementing-OGC-API-Moving-Features-Part-4-in-MobilityDB) | implements the class `cquery`, as MobilityAPI | its five requirements each carry a test; the draft is not public, so no point of it is quoted |
+| [OGC API — Common Parts 1 and 2](Implementing-OGC-API-Common-in-MobilityDB) | implements Part 1's core and Part 2's collections, as MobilityAPI | read by the tests of Moving Features Part 1 and of the raster collections; no test is keyed to an abstract test of Common |
+| [OGC API — Coverages Part 1](Implementing-OGC-API-Coverages-in-MobilityDB) | implements six classes of the 1.0.0rc4 draft over raster collections, as MobilityAPI | each class read by a live test; the draft writes its class identifiers under another scheme than OGC's test suite reads |
+| [OGC API — EDR 1.1](Implementing-OGC-API-EDR-in-MobilityDB) | implements the core and four queries over raster collections, as MobilityAPI | each query read by a live test; CoverageJSON written as `application/vnd.cov+json`, which CoverageJSON defines, where EDR 1.1 writes `application/prs.coverage+json` |
 | [GeoParquet](Extending-GeoParquet-in-MobilityDB) | composes with it, as TemporalParquet | a `temporal` key sits beside `geo` and never disturbs it; the temporal covering mirrors `covering.bbox` and adds `tmin`/`tmax` |
 | OGC Moving Features / MF-JSON | implements | the vocabulary rule 2 above defers to |
 
@@ -91,6 +95,10 @@ GeoParquet 2.0 points for per-column statistics.
 
 - [Generalizing OGC GeoPose in MobilityDB](Generalizing-OGC-GeoPose-in-MobilityDB)
 - [Implementing OGC API — Moving Features in MobilityDB](Implementing-OGC-API-Moving-Features-in-MobilityDB)
+- [Implementing OGC API — Moving Features Part 4 in MobilityDB](Implementing-OGC-API-Moving-Features-Part-4-in-MobilityDB)
+- [Implementing OGC API — Common in MobilityDB](Implementing-OGC-API-Common-in-MobilityDB)
+- [Implementing OGC API — Coverages in MobilityDB](Implementing-OGC-API-Coverages-in-MobilityDB)
+- [Implementing OGC API — EDR in MobilityDB](Implementing-OGC-API-EDR-in-MobilityDB)
 - [Extending GeoParquet in MobilityDB](Extending-GeoParquet-in-MobilityDB)
 - [RFCs and Community Proposals](RFCs-and-Community-Proposals)
 - [MobilityLakehouse](https://github.com/MobilityDB/MobilityLakehouse) — the specifications, conformance criteria and runnable examples
