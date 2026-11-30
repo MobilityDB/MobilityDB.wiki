@@ -57,6 +57,7 @@ being it.
 | [OGC API — Common Parts 1 and 2](Implementing-OGC-API-Common-in-MobilityDB) | implements Part 1's core and landing page and Part 2's collections, as MobilityAPI | the six abstract tests of the landing page each carry a test; the core and the collections are read by the tests of Moving Features Part 1 and of the raster collections |
 | [OGC API — Coverages Part 1](Implementing-OGC-API-Coverages-in-MobilityDB) | implements six classes of the 1.0.0rc4 draft over raster collections, as MobilityAPI | each class read by a live test; the draft writes its class identifiers under another scheme than OGC's test suite reads |
 | [OGC API — EDR 1.1](Implementing-OGC-API-EDR-in-MobilityDB) | implements the core and four queries over raster collections, as MobilityAPI | each query read by a live test; CoverageJSON written as `application/vnd.cov+json`, which CoverageJSON defines, where EDR 1.1 writes `application/prs.coverage+json` |
+| [OGC SensorThings API 2.0](Mapping-OGC-SensorThings-API-onto-MobilityDB) | maps its data model onto the temporal types: a Thing's HistoricalLocations onto a `tgeompoint`, `tgeometry` or `tpose`, a Datastream onto a `tfloat`, `tint`, `tbool` or `ttext` | not implemented; three points the standard leaves open, each with a candidate resolution |
 | [GeoParquet](Extending-GeoParquet-in-MobilityDB) | composes with it, as TemporalParquet | a `temporal` key sits beside `geo` and never disturbs it; the temporal covering mirrors `covering.bbox` and adds `tmin`/`tmax` |
 | OGC Moving Features / MF-JSON | implements | the vocabulary rule 2 above defers to |
 
@@ -75,6 +76,17 @@ what backs a conformance claim where no executable test suite exists, nine issue
 in the standard each quoted from the published artifacts, what
 [MobilityAPI](https://github.com/MobilityDB/MobilityAPI) does about each, and
 seven candidate resolutions carrying the text a working group can adopt.
+
+## OGC SensorThings API
+
+The detail is on [its own page](Mapping-OGC-SensorThings-API-onto-MobilityDB):
+how the SensorThings 2.0 data model maps onto MobilityDB's temporal types, the
+OGC API — Common binding it shares with MobilityAPI, and three points the
+standard leaves open. The interpolation of a Thing's positions and of a
+Datastream's values between two observations is unstated, and the Locations of
+one Thing at one instant are not explained when they share a space. Each is
+resolved by rule 2, from OGC Moving Features, and carries a candidate
+resolution.
 
 ## GeoParquet and TemporalParquet
 
@@ -100,6 +112,7 @@ GeoParquet 2.0 points for per-column statistics.
 - [Implementing OGC API — Coverages in MobilityDB](Implementing-OGC-API-Coverages-in-MobilityDB)
 - [Implementing OGC API — EDR in MobilityDB](Implementing-OGC-API-EDR-in-MobilityDB)
 - [Extending GeoParquet in MobilityDB](Extending-GeoParquet-in-MobilityDB)
+- [Mapping OGC SensorThings API onto MobilityDB](Mapping-OGC-SensorThings-API-onto-MobilityDB)
 - [RFCs and Community Proposals](RFCs-and-Community-Proposals)
 - [MobilityLakehouse](https://github.com/MobilityDB/MobilityLakehouse) — the specifications, conformance criteria and runnable examples
-- [GeoParquet](https://geoparquet.org/) · [OGC GeoPose](https://www.ogc.org/standards/geopose/)
+- [GeoParquet](https://geoparquet.org/) · [OGC GeoPose](https://www.ogc.org/standards/geopose/) · [OGC SensorThings API](https://www.ogc.org/standards/sensorthings/)
