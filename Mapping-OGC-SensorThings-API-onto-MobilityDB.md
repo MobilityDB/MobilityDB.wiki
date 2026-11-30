@@ -79,6 +79,22 @@ Locations in different spaces describe one position twice, such as coordinates a
 
 *Candidate for the standard:* state that the Locations of one HistoricalLocation in one space describe together the place the Thing occupies at its `time`.
 
+### 4. Whether a read-only service conforms to the Abstract API
+
+Every requirement of the class Create, Update and Delete is conditional on the service modifying data. Requirement 22 states:
+
+> A service that supports data modification SHALL advertise the requirements class http://www.opengis.net/spec/sensorthings/2.0/req-class/api/cud in its service document.
+
+Requirements 23 to 32 open the same way: "A service that supports data modification SHALL support …". A read-only service is therefore one the requirements admit.
+
+The abstract test suite does not say so. Conformance class A.5, Abstract API (`conf-class/api/abstract`), lists two conformance tests, A.6 Read and A.7 Create, Update and Delete, and A.7's first test, A.38, validates "that the CUD capability is advertised". Abstract test A.2 of the HTTP binding has A.5 as its prerequisite. Read literally, a read-only service passes A.6, fails A.38, and so cannot claim A.5 or, through A.2, the HTTP binding it answers over.
+
+The standard's own example does not read it that way. The service document of Section 9.9.2.2 (Listing 39) advertises the modification requirements one by one, `cud/deep_update`, `cud/filtered_delete`, `cud/json_patch` and `cud/replace`, so a server states which parts of the class it supports rather than taking the class whole.
+
+*Resolution:* rule 1 of the stance. Requirements 22 to 32 are the normative statements, and each applies to "a service that supports data modification". A service that advertises no `req-class/api/cud` conforms to A.5 through A.6 alone, and A.7 applies to a service that advertises it.
+
+*Candidate for the standard:* state in conformance class A.5 that A.7 applies to a service advertising `http://www.opengis.net/spec/sensorthings/2.0/req-class/api/cud`, and that a service advertising none conforms to A.5 through A.6.
+
 ## See also
 
 - [Standards conformance in MobilityDB](Standards-Conformance-in-MobilityDB): the stance and the ledger.

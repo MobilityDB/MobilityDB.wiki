@@ -57,7 +57,7 @@ being it.
 | [OGC API — Common Parts 1 and 2](Implementing-OGC-API-Common-in-MobilityDB) | implements Part 1's core and landing page and Part 2's collections, as MobilityAPI | the six abstract tests of the landing page each carry a test; the core and the collections are read by the tests of Moving Features Part 1 and of the raster collections |
 | [OGC API — Coverages Part 1](Implementing-OGC-API-Coverages-in-MobilityDB) | implements six classes of the 1.0.0rc4 draft over raster collections, as MobilityAPI | each class read by a live test; the draft writes its class identifiers under another scheme than OGC's test suite reads |
 | [OGC API — EDR 1.1](Implementing-OGC-API-EDR-in-MobilityDB) | implements the core and four queries over raster collections, as MobilityAPI | each query read by a live test; CoverageJSON written as `application/vnd.cov+json`, which CoverageJSON defines, where EDR 1.1 writes `application/prs.coverage+json` |
-| [OGC SensorThings API 2.0](Mapping-OGC-SensorThings-API-onto-MobilityDB) | maps its data model onto the temporal types: a Thing's HistoricalLocations onto a `tgeompoint`, `tgeometry` or `tpose`, a Datastream onto a `tfloat`, `tint`, `tbool` or `ttext` | not implemented; three points the standard leaves open, each with a candidate resolution |
+| [OGC SensorThings API 2.0](Mapping-OGC-SensorThings-API-onto-MobilityDB) | maps its data model onto the temporal types: a Thing's HistoricalLocations onto a `tgeompoint`, `tgeometry` or `tpose`, a Datastream onto a `tfloat`, `tint`, `tbool` or `ttext` | not implemented; a read-only service of MobilityAPI claiming A.4, A.6 and A.1 is planned in [MobilityDB #4007](https://github.com/MobilityDB/MobilityDB/pull/4007); four points the standard leaves open, each with a candidate resolution |
 | [GeoParquet](Extending-GeoParquet-in-MobilityDB) | composes with it, as TemporalParquet | a `temporal` key sits beside `geo` and never disturbs it; the temporal covering mirrors `covering.bbox` and adds `tmin`/`tmax` |
 | OGC Moving Features / MF-JSON | implements | the vocabulary rule 2 above defers to |
 
@@ -81,12 +81,14 @@ seven candidate resolutions carrying the text a working group can adopt.
 
 The detail is on [its own page](Mapping-OGC-SensorThings-API-onto-MobilityDB):
 how the SensorThings 2.0 data model maps onto MobilityDB's temporal types, the
-OGC API — Common binding it shares with MobilityAPI, and three points the
+OGC API — Common binding it shares with MobilityAPI, and four points the
 standard leaves open. The interpolation of a Thing's positions and of a
 Datastream's values between two observations is unstated, and the Locations of
-one Thing at one instant are not explained when they share a space. Each is
-resolved by rule 2, from OGC Moving Features, and carries a candidate
-resolution.
+one Thing at one instant are not explained when they share a space; each of
+these is resolved by rule 2, from OGC Moving Features. The abstract test suite
+tests the Abstract API through Create, Update and Delete, which every
+requirement of that class makes conditional on the service modifying data; that
+one is resolved by rule 1. Each carries a candidate resolution.
 
 ## GeoParquet and TemporalParquet
 
